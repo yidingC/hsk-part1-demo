@@ -48,6 +48,8 @@ async function run() {
       await phone.goto(url);
       await phone.addStyleTag({ content: ".preview-workspace > .part1 { --safe-top: 47px; --safe-bottom: 34px; }" });
       assert.equal(await phone.locator("#demo-panel").isVisible(), false);
+      assert.equal(await phone.locator("#course-trigger").isVisible(), false, "first-time visitors keep the welcome flow");
+      assert.equal(await phone.locator("#teacher-welcome").getAttribute("src"), null, "reduced motion keeps the welcome pose static");
       assert.deepEqual(await phone.locator("#app").boundingBox(), { x: 0, y: 0, width: 390, height: 844 });
       assert.ok((await phone.locator(".topbar").boundingBox()).y >= 47);
       const action = await phone.getByRole("button", { name: "进入教室", exact: true }).boundingBox();
@@ -63,6 +65,8 @@ async function run() {
       if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 3, index: 1, muted: true }));
     });
     await demoPage.goto(url);
+    const courseTrigger = demoPage.getByRole("button", { name: "换课程：第 1 课 · Part 1" });
+    const courseDirectory = demoPage.getByRole("dialog", { name: "课程目录" });
     const demoPicker = demoPage.getByRole("combobox", { name: "跳转课堂环节" });
     const demoSkip = demoPage.getByRole("button", { name: "跳过这句" });
     const appBox = await demoPage.locator("#app").boundingBox();
@@ -71,6 +75,25 @@ async function run() {
     const panelBox = await demoPage.locator("#demo-panel").boundingBox();
     assert.ok(panelBox.x > appBox.x + appBox.width, "the desktop tools sit beside the phone stage");
     assert.ok(await demoSkip.isDisabled());
+    await courseTrigger.click();
+    assert.ok(await courseDirectory.isVisible());
+    const directoryBox = await courseDirectory.boundingBox();
+    const triggerBox = await courseTrigger.boundingBox();
+    assert.ok(Math.abs(directoryBox.x + directoryBox.width / 2 - (triggerBox.x + triggerBox.width / 2)) < 1);
+    assert.ok(directoryBox.y >= triggerBox.y + triggerBox.height && directoryBox.y <= triggerBox.y + triggerBox.height + 12);
+    assert.equal(await courseDirectory.locator(".course-lesson").count(), 5);
+    for (const lesson of await courseDirectory.locator(".course-lesson").all()) {
+      assert.equal(await lesson.locator(".course-row").count(), 5);
+    }
+    assert.equal(await courseDirectory.locator(".course-row:disabled").count(), 24);
+    await courseDirectory.getByText("第 5 课", { exact: true }).click();
+    assert.equal(await courseDirectory.locator(".course-lesson[open] summary").textContent(), "第 5 课");
+    assert.equal(await courseDirectory.getByRole("button", { name: /暂未开放/ }).count(), 5);
+    await demoPage.keyboard.press("Escape");
+    await courseDirectory.waitFor({ state: "hidden" });
+    await courseTrigger.click();
+    await courseDirectory.getByRole("button", { name: /继续上次/ }).click();
+    assert.equal(await demoPage.locator("#app").getAttribute("data-screen"), "word");
     await demoPicker.selectOption({ label: "连词成句 · 5/6" });
     assert.equal(await demoPage.locator("#app").getAttribute("data-screen"), "grammar-order");
     await demoSkip.click();
@@ -79,7 +102,17 @@ async function run() {
     await demoPicker.selectOption({ label: "课文理解 · 第 2 题" });
     await demoSkip.click();
     assert.equal(await demoPage.locator("#lesson-heading").textContent(), "李先生怎么来的？");
+    const progressBefore = await demoPage.evaluate(() => localStorage.getItem("ai-chinese-hsk-part1-01"));
+    await courseTrigger.click();
+    await courseDirectory.getByRole("button", { name: /继续本课/ }).click();
+    assert.equal(await demoPage.locator("#lesson-heading").textContent(), "李先生怎么来的？");
+    assert.equal(await demoPage.evaluate(() => localStorage.getItem("ai-chinese-hsk-part1-01")), progressBefore);
     await demoPicker.selectOption({ label: "下课总结" });
+    await demoPage.locator("#subtitle").getByText(/今天我们学了/).waitFor();
+    await courseTrigger.click();
+    assert.equal(await demoPage.locator("#subtitle").textContent(), "");
+    await demoPage.keyboard.press("Escape");
+    await demoPage.locator("#subtitle").getByText(/今天我们学了/).waitFor();
     await demoSkip.click();
     assert.equal(await demoPage.locator("#app").getAttribute("data-screen"), "summary");
     assert.equal(await demoPage.getByRole("button", { name: "完成本节" }).count(), 0);
@@ -100,23 +133,93 @@ async function run() {
     assert.equal(await demoPage.locator("#app").getAttribute("data-screen"), "word", "demo does not overwrite saved progress");
     await demoPage.close();
 
+    for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+      const page = await browser.newPage({ viewport, offline: true, reducedMotion: "reduce" });
+      await page.addInitScript(() => {
+        const key = "ai-chinese-hsk-part1-01";
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 4, index: 1, muted: true }));
+      });
+      await page.goto(url);
+      const course = page.getByRole("button", { name: "换课程：第 1 课 · Part 1" });
+      const directory = page.getByRole("dialog", { name: "课程目录" });
+      const settings = page.getByRole("button", { name: "设置", exact: true });
+      const [c, s] = await Promise.all([course.boundingBox(), settings.boundingBox()]);
+      assert.ok(Math.abs(c.x + c.width / 2 - viewport.width / 2) < 1, "course button is centered on the phone");
+      assert.equal(c.y + c.height / 2, s.y + s.height / 2, "settings and courses share one row");
+      assert.ok(s.x >= c.x + c.width && s.x + s.width <= viewport.width);
+      await page.screenshot({ path: path.join(output, `${viewport.width}-course-header.png`) });
+      await course.click();
+      const d = await directory.boundingBox();
+      assert.ok(d.y >= c.y + c.height && d.y + d.height <= viewport.height);
+      assert.equal(await directory.locator(".course-lesson[open] summary").textContent(), "第 1 课");
+      await page.screenshot({ path: path.join(output, `${viewport.width}-course-directory.png`) });
+      await directory.getByText("第 5 课", { exact: true }).click();
+      const lastPart = directory.getByRole("button", { name: "Part 5 暂未开放" });
+      await lastPart.scrollIntoViewIfNeeded();
+      assert.ok(await lastPart.isDisabled());
+      const lastPartBox = await lastPart.boundingBox();
+      assert.ok(lastPartBox.y + lastPartBox.height <= viewport.height);
+      await course.click();
+      await directory.waitFor({ state: "hidden" });
+      await course.click();
+      await page.mouse.click(viewport.width / 2, viewport.height - 20);
+      await directory.waitFor({ state: "hidden" });
+      await course.click();
+      await settings.click();
+      await directory.waitFor({ state: "hidden" });
+      assert.equal(await settings.getAttribute("aria-expanded"), "true");
+      await page.screenshot({ path: path.join(output, `${viewport.width}-mode-settings.png`) });
+      await page.keyboard.press("Escape");
+      assert.equal(await settings.getAttribute("aria-expanded"), "false");
+      await settings.click();
+      await page.getByRole("link", { name: "自己学", exact: true }).click();
+      await page.getByRole("heading", { name: "Part 1 · 饭店对话" }).waitFor();
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("hsk-learning-mode-v1")).mode), "self");
+      await page.getByRole("link", { name: "切回 Nancy 课堂" }).click();
+      const resume = page.getByRole("button", { name: "继续上次", exact: true });
+      await resume.waitFor();
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("hsk-learning-mode-v1")).mode), "teacher");
+      await resume.click();
+      await page.locator('#app[data-screen="word"]').waitFor();
+      await page.close();
+    }
+
     const motionContext = await browser.newContext({
       offline: true, reducedMotion: "no-preference", viewport: { width: 390, height: 844 }
     });
     const motionPage = await motionContext.newPage();
     await motionPage.addInitScript(() => { Math.random = () => 0; });
     await motionPage.goto(demoUrl);
+    await motionPage.waitForFunction(() => {
+      const video = document.querySelector("#teacher-welcome");
+      return video.closest(".stage").dataset.welcomeVideo === "true" && !video.paused && video.currentTime > 1.5;
+    });
+    assert.ok(await motionPage.locator("#teacher-welcome").evaluate((video) => video.muted && !video.loop));
+    assert.ok(await motionPage.locator("#speech").evaluate((audio) => audio.paused));
+    await motionPage.screenshot({ path: path.join(output, "390-nancy-welcome.png") });
+    await motionPage.waitForFunction(() => {
+      const video = document.querySelector("#teacher-welcome");
+      return video.ended && !video.closest(".stage").hasAttribute("data-welcome-video");
+    });
+    await motionPage.reload();
+    await motionPage.waitForFunction(() => document.querySelector("#stage").dataset.welcomeVideo === "true");
     const isMoving = () => motionPage.waitForFunction(() => {
       const video = document.querySelector("#teacher-motion");
       return video.closest(".stage").dataset.teacherVideo === "true" && !video.paused && video.currentTime > 0;
     });
     await motionPage.getByRole("button", { name: "进入教室", exact: true }).click();
+    assert.ok(await motionPage.locator("#teacher-welcome").evaluate((video) =>
+      video.paused && !video.closest(".stage").hasAttribute("data-welcome-video")
+    ), "entering class interrupts the welcome animation");
     await isMoving();
     await motionPage.getByRole("button", { name: "跳过这句", exact: true }).click();
     assert.match(await motionPage.locator("#subtitle").textContent(), /先选一个级别/);
     assert.ok(await motionPage.locator("#speech").evaluate((audio) => audio.src.endsWith("welcome-1.wav")));
     assert.ok(await motionPage.locator("#desk-tray").evaluate((el) => el.inert));
+    const motionSettings = motionPage.getByRole("button", { name: "设置", exact: true });
+    await motionSettings.click();
     await motionPage.getByRole("button", { name: "静音", exact: true }).click();
+    await motionSettings.click();
     await motionPage.getByRole("button", { name: "选择级别", exact: true }).click();
     const center = await motionPage.locator("#teacher-motion").evaluate((video) => video.getBoundingClientRect().toJSON());
     await motionPage.evaluate(() => {
@@ -143,7 +246,9 @@ async function run() {
       Math.abs(y - center.y) < 1 && Math.abs(width - center.width) < 1 && Math.abs(height - center.height) < 1
     ), "Nancy's position changes only along the horizontal axis");
     await motionPage.getByRole("button", { name: "开始学生词", exact: true }).click();
+    await motionSettings.click();
     await motionPage.getByRole("button", { name: "开启声音", exact: true }).click();
+    await motionSettings.click();
     await motionPage.locator('#desk-tray[data-open="true"]').waitFor();
     await motionPage.getByRole("button", { name: "听范读", exact: true }).click();
     await motionPage.waitForFunction(() => {
@@ -218,7 +323,13 @@ async function run() {
       await page.clock.install();
       await page.goto(demoUrl);
       const button = (name) => page.getByRole("button", { name, exact: true });
-      const rawClick = (name) => button(name).click();
+      const rawClick = async (name) => {
+        const settings = button("设置");
+        const playback = ["静音", "开启声音", "字幕语言"].includes(name);
+        if (playback && await settings.getAttribute("aria-expanded") === "false") await settings.click();
+        await button(name).click();
+        if (playback && name !== "字幕语言" && await settings.getAttribute("aria-expanded") === "true") await settings.click();
+      };
       const advance = () => page.clock.runFor(12000);
       const click = async (name) => { await rawClick(name); await advance(); };
       const section = (id) => page.locator(`#app[data-screen=${id}]`).waitFor();

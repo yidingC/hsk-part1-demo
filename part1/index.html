@@ -25,18 +25,42 @@
     <header class="topbar">
       <button type="button" class="icon-button" data-action="exit" data-icon="close" aria-label="退出课程" title="退出课程" hidden></button>
       <div class="brand"><span class="brand-mark" data-icon="mark"></span><strong>HSK</strong><span>中文课堂</span></div>
+      <button type="button" class="course-trigger" id="course-trigger" data-action="courses" aria-label="换课程：第 1 课 · Part 1" aria-haspopup="dialog" aria-controls="course-directory" aria-expanded="false" hidden>
+        <span>第 1 课 · Part 1</span><span data-icon="chevron" aria-hidden="true"></span>
+      </button>
       <div id="class-controls" class="class-controls" role="group" aria-label="课堂设置">
-        <button type="button" class="icon-button" id="replay" data-action="replay" data-icon="replay" aria-label="再听一遍" title="再听一遍"></button>
-        <button type="button" class="icon-button" id="slow" data-action="slow" data-icon="slow" aria-label="慢速" title="慢速" aria-pressed="false"></button>
-        <button type="button" class="icon-button" id="sound" data-action="mute"></button>
-        <button type="button" class="icon-button" id="captions-toggle" data-action="language" data-icon="languages" aria-label="字幕语言" title="字幕语言" aria-expanded="false" aria-controls="caption-settings"></button>
-        <div id="caption-settings" class="caption-settings" role="group" aria-label="字幕语言" hidden>
-          <span class="caption-settings-label">字幕语言</span>
-          <button type="button" data-action="bilingual">中文 + English</button>
-          <button type="button" data-action="chinese">仅中文</button>
+        <button type="button" class="icon-button" id="settings-trigger" data-action="settings" data-icon="settings" aria-label="设置" title="设置" aria-expanded="false" aria-controls="class-settings"></button>
+        <div id="class-settings" class="class-settings" hidden>
+          <span class="settings-label">学习模式</span>
+          <div class="mode-picker" role="group" aria-label="学习模式">
+            <span aria-current="true">跟 Nancy 学</span>
+            <a href="../index.html?from=nancy#study">自己学</a>
+          </div>
+          <div class="settings-playback" id="settings-playback" role="group" aria-label="课堂播放">
+            <button type="button" class="icon-button" id="replay" data-action="replay" data-icon="replay" aria-label="再听一遍" title="再听一遍"></button>
+            <button type="button" class="icon-button" id="slow" data-action="slow" data-icon="slow" aria-label="慢速" title="慢速" aria-pressed="false"></button>
+            <button type="button" class="icon-button" id="sound" data-action="mute"></button>
+            <button type="button" class="icon-button" id="captions-toggle" data-action="language" data-icon="languages" aria-label="字幕语言" title="字幕语言" aria-expanded="false" aria-controls="caption-settings"></button>
+            <div id="caption-settings" class="caption-settings" role="group" aria-label="字幕语言" hidden>
+              <span class="caption-settings-label">字幕语言</span>
+              <button type="button" data-action="bilingual">中文 + English</button>
+              <button type="button" data-action="chinese">仅中文</button>
+            </div>
+          </div>
         </div>
       </div>
+      <dialog id="course-directory" class="course-directory" aria-label="课程目录">
+        <header class="course-directory-heading">
+          <div>
+            <h2>HSK 1</h2>
+            <p>5 课 · 每课 5 个 Part</p>
+          </div>
+          <button class="icon-button" type="button" data-action="close-courses" data-icon="close" aria-label="关闭课程目录" autofocus></button>
+        </header>
+        <div class="course-lessons" id="course-lessons"></div>
+      </dialog>
     </header>
+    <div class="course-scrim" aria-hidden="true"></div>
     <div id="progress" class="progress"></div>
     <section class="lesson" aria-labelledby="lesson-heading">
       <div class="board-copy" id="board-copy"></div>
@@ -45,6 +69,7 @@
           <img class="teacher-idle" src="../assets/teacher-idle.png" alt="" width="786" height="1178">
           <img id="teacher-fallback" class="teacher-fallback" alt="" width="420" height="630" hidden>
           <video id="teacher-motion" src="../assets/teacher-talk.webm" poster="../assets/teacher-idle.png" muted playsinline webkit-playsinline loop preload="auto" aria-hidden="true"></video>
+          <video id="teacher-welcome" data-src="../assets/teacher-welcome.webm" muted playsinline webkit-playsinline preload="none" aria-hidden="true"></video>
         </div>
         <div class="student-desk" aria-hidden="true"></div>
         <div id="deep-board" hidden></div>

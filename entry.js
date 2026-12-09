@@ -4,6 +4,7 @@
   const icon = window.hskIcon;
   const lesson = window.HskPartOne;
   const resumeKey = "hsk-learning-mode-v1";
+  const fromNancy = new URLSearchParams(location.search).get("from") === "nancy";
   const tools = document.querySelector(".preview-tools");
   const languageSelect = document.querySelector("#preview-language");
   const resetButton = document.querySelector("#reset-progress");
@@ -212,8 +213,9 @@
       body = `<img class="cover" src="./part1/assets/dialogue.webp" alt="饭店对话场景"><div class="choices">${Object.entries(sections).map(([key, title]) =>
         link(`${title}${icon("chevron")}`, `#study/${key}`, "choice")).join("")}</div>`;
     }
-    return bar("HSK · 自学", section ? "#study" : "#q/0") +
-      `<section class="content" data-screen="study">${lead(section ? sections[section] : "Part 1 · 饭店对话")}${section ? tabs : ""}${body}</section>`;
+    const teacherLink = fromNancy ? link("切回 Nancy 课堂", "./part1/index.html?from=study", "quiet") : "";
+    return bar("HSK · 自学", section ? "#study" : fromNancy ? "./part1/index.html?from=study" : "#q/0") +
+      `<section class="content" data-screen="study">${lead(section ? sections[section] : "Part 1 · 饭店对话")}${section ? tabs : ""}${body}${teacherLink}</section>`;
   }
   let selectedAudio;
   function resetAudio() {
@@ -236,6 +238,7 @@
     }
     else if (view === "result" && hasCompletedQuestionnaire()) html = result();
     else if (view === "study") {
+      if (fromNancy && saved?.mode !== "self") save("self");
       const section = Object.hasOwn(sections, arg) ? arg : undefined;
       html = study(section);
     }

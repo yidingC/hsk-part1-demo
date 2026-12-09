@@ -9,13 +9,25 @@
   const deep = get("deep-board");
   const audio = get("speech");
   const motion = get("teacher-motion");
+  const welcomeMotion = get("teacher-welcome");
   const motionFallback = get("teacher-fallback");
   const dialog = get("exit-dialog");
+  const directory = get("course-directory");
+  const courseList = get("course-lessons");
+  const courseTrigger = get("course-trigger");
+  const classroom = app.querySelector(".lesson");
+  const classControls = get("class-controls");
+  const settingsTrigger = get("settings-trigger");
+  const classSettings = get("class-settings");
   const menu = get("caption-settings");
   const demoPanel = get("demo-panel");
   const params = new URLSearchParams(location.search);
   const fromHsk = params.get("from") === "hsk";
-  const resumeFromHsk = fromHsk && params.get("resume") === "1";
+  const fromStudy = params.get("from") === "study";
+  const resumeOnEntry = fromStudy || (fromHsk && params.get("resume") === "1");
+  if (fromStudy) {
+    try { localStorage.setItem("hsk-learning-mode-v1", JSON.stringify({ mode: "teacher" })); } catch { /* Optional local storage. */ }
+  }
   if (fromHsk) get("leave-classroom").textContent = "返回 HSK";
   demoPanel.parentElement.toggleAttribute("data-mobile-demo", params.get("demo") === "1");
   const demoLocation = get("demo-location");
@@ -207,6 +219,16 @@
     updateSkipButton();
     updateAudioButtons();
     updateDialoguePlayer();
+  }
+  function stopWelcome() {
+    welcomeMotion.pause();
+    delete stage.dataset.welcomeVideo;
+  }
+  function syncWelcome() {
+    if (screen !== "door" || document.hidden || reducedMotion.matches) return stopWelcome();
+    if (welcomeMotion.ended || welcomeMotion.error) return;
+    welcomeMotion.src ||= welcomeMotion.dataset.src;
+    welcomeMotion.play().catch(stopWelcome);
   }
   function trackDialoguePosition() {
     if (!play?.seek || !Number.isFinite(audio.duration)) return;
@@ -590,8 +612,8 @@
     const step = current();
     tray.toggleAttribute("data-tall", !!(screen === "lesson" && (step.options || (step.kind && selection !== null) || step.type === "review-grammar")) || screen === "levels" || practiceState === "report");
     tray.toggleAttribute("data-report", practiceState === "report");
-    if (screen === "door") desk.innerHTML = btn(fromHsk ? (resumeFromHsk && saved !== null ? "resume" : "start") : "welcome",
-      resumeFromHsk && saved !== null ? "继续上次" : "进入教室", "primary", "arrow") +
+    if (screen === "door") desk.innerHTML = btn(resumeOnEntry && saved !== null ? "resume" : fromHsk ? "start" : "welcome",
+      resumeOnEntry && saved !== null ? "继续上次" : "进入教室", "primary", "arrow") +
       (fromHsk ? `<a class="secondary hsk-return" href="../index.html#continue">返回 HSK</a>` : "");
     else if (screen === "done") desk.innerHTML = btn("start", "再学一遍", "primary", "replay");
     else if (screen === "welcome") desk.innerHTML = btn("levels", "选择级别", "primary", "arrow");
@@ -685,17 +707,89 @@
     menu.hidden = true;
     get("captions-toggle").setAttribute("aria-expanded", "false");
   }
+  function closeSettings(restoreFocus = false) {
+    if (classSettings.hidden) return;
+    closeMenu();
+    classSettings.hidden = true;
+    settingsTrigger.setAttribute("aria-expanded", "false");
+    if (restoreFocus) settingsTrigger.focus({ preventScroll: true });
+  }
+  function renderDirectory() {
+    const lessonCount = 5;
+    const partCount = 5;
+    courseList.innerHTML = Array.from({ length: lessonCount }, (_, lessonIndex) => {
+      const isCurrentLesson = lessonIndex === 0;
+      const parts = Array.from({ length: partCount }, (_, partIndex) => {
+        if (isCurrentLesson && partIndex === 0) {
+          return `<li>
+            <button type="button" class="course-row" data-action="current-course" aria-current="true">
+              <img src="./assets/dialogue.webp" width="48" height="36" alt="">
+              <span class="course-copy"><strong>Part 1</strong><small>课文：在饭店</small></span>
+              <span id="current-course-action" class="course-status"></span>
+            </button>
+          </li>`;
+        }
+        return `<li>
+          <button type="button" class="course-row" disabled>
+            <span class="course-copy">Part ${partIndex + 1}</span>
+            <span class="course-unavailable">暂未开放</span>
+          </button>
+        </li>`;
+      }).join("");
+      return `<details class="course-lesson" name="hsk-1-lessons"${isCurrentLesson ? " open" : ""}>
+        <summary><span>第 ${lessonIndex + 1} 课</span><span data-icon="chevron" aria-hidden="true"></span></summary>
+        <ul class="course-parts">${parts}</ul>
+      </details>`;
+    }).join("");
+  }
+  function openDirectory() {
+    if (directory.open || dialog.open) return;
+    closeSettings();
+    if (reader?.active) stopVoice();
+    else if (!reader && (play || practiceBusy())) {
+      const retryNarration = screen === "lesson" && (["overview", "summary"].includes(current().type) || isExplain()) && tray.inert;
+      stopVoice();
+      caption(null);
+      if (practiceBusy()) {
+        clearPractice();
+        renderDesk();
+        settingsView();
+      }
+      if (retryNarration) directory.dataset.restartNarration = "";
+      else if (tray.inert) unlock();
+    }
+    get("current-course-action").textContent = screen === "lesson" ? "继续本课" : saved === null ? "开始学习" : "继续上次";
+    courseList.firstElementChild.open = true;
+    directory.show();
+    courseList.scrollTop = 0;
+    classroom.inert = true;
+    courseTrigger.setAttribute("aria-expanded", "true");
+  }
+  function closeDirectory({ focus = true, restart = true } = {}) {
+    if (!directory.open) return;
+    const restartNarration = directory.hasAttribute("data-restart-narration");
+    directory.removeAttribute("data-restart-narration");
+    directory.close();
+    classroom.inert = false;
+    courseTrigger.setAttribute("aria-expanded", "false");
+    if (restart && restartNarration) narrate();
+    if (focus) courseTrigger.focus({ preventScroll: true });
+  }
   function render(focus = false) {
     const step = current();
     app.dataset.screen = screen === "lesson" ? step.type : screen;
     const sideboard = sideExercise(step) || step.item?.image || ["overview", "word", "meaning", "vocab-choice", "review-word", "listen"].includes(step.type);
     app.toggleAttribute("data-sideboard", screen === "lesson" && !!sideboard);
     app.querySelector("[data-action=exit]").hidden = screen !== "lesson";
+    courseTrigger.hidden = !(screen === "lesson" || screen === "done" || (screen === "door" && saved !== null));
+    app.querySelector(".topbar .brand").hidden = !courseTrigger.hidden;
+    get("settings-playback").hidden = screen === "door";
     progress();
     syncDemoLocation();
     renderBoard();
     renderDesk();
     settingsView();
+    syncWelcome();
     if (focus) get("lesson-heading").focus({ preventScroll: true });
   }
   function unlock() {
@@ -1007,6 +1101,7 @@
     (app.querySelector(`[data-action="${nextTarget}"][data-option="${i}"]`) || app.querySelector('[data-action="add-tile"]'))?.focus({ preventScroll: true });
   }
 
+  renderDirectory();
   app.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
   demoPanel.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
   setupDemoLocations();
@@ -1014,7 +1109,8 @@
     if (moving) return syncDemoLocation();
     const target = demoLocation.value;
     const targetIndex = Number(target);
-    closeMenu();
+    closeSettings();
+    closeDirectory({ focus: false, restart: false });
     if (target && lessons[targetIndex]) {
       demoMode = true;
       review = freshReview();
@@ -1056,15 +1152,44 @@
     dialoguePreview = null;
     updateDialoguePlayer();
   });
+  welcomeMotion.addEventListener("playing", () => {
+    if (screen !== "door" || document.hidden || reducedMotion.matches) return stopWelcome();
+    stage.dataset.welcomeVideo = "true";
+  });
+  welcomeMotion.addEventListener("ended", stopWelcome);
+  welcomeMotion.addEventListener("error", stopWelcome);
+  document.addEventListener("visibilitychange", syncWelcome);
+  reducedMotion.addEventListener("change", syncWelcome);
+  window.addEventListener("pageshow", syncWelcome);
   render();
   setTray(true, false);
   app.addEventListener("click", (event) => {
+    if (event.target.matches(".course-scrim, .topbar")) return closeDirectory();
     const button = event.target.closest("button[data-action]");
     if (!button || button.disabled || moving) return;
     if (desk.contains(button) && tray.inert) return;
     const { action, option } = button.dataset;
-    if (!get("class-controls").contains(button)) closeMenu();
-    if (action === "welcome") {
+    if (action === "settings") {
+      closeDirectory({ focus: false });
+      if (!classSettings.hidden) closeSettings(true);
+      else {
+        classSettings.hidden = false;
+        settingsTrigger.setAttribute("aria-expanded", "true");
+      }
+    } else if (action === "courses") {
+      if (directory.open) closeDirectory();
+      else openDirectory();
+    } else if (action === "close-courses") {
+      closeDirectory();
+    } else if (action === "current-course") {
+      const inLesson = screen === "lesson";
+      closeDirectory({ focus: inLesson, restart: inLesson });
+      if (!inLesson) {
+        demoMode = false;
+        review = savedReview ? structuredClone(savedReview) : freshReview();
+        openStep(saved ?? 0);
+      }
+    } else if (action === "welcome") {
       screen = "welcome";
       setTray(false, false);
       render(true);
@@ -1171,10 +1296,10 @@
     } else if (action === "chinese" || action === "bilingual") {
       settings.bilingual = action === "bilingual";
       applyLanguage();
-      closeMenu();
-      get("captions-toggle").focus();
+      closeSettings(true);
       save();
     } else if (action === "exit") {
+      closeDirectory({ focus: false, restart: false });
       if (reader) closeReader();
       const introducing = (["overview", "summary"].includes(current().type) || isExplain()) && tray.inert;
       const waiting = tray.dataset.open === "false";
@@ -1189,6 +1314,7 @@
       }
       dialog.returnValue = "";
       dialog.showModal();
+      positionExitDialog();
     } else if (action === "finish") {
       stopVoice();
       clearPractice();
@@ -1204,6 +1330,18 @@
       setTray(true);
     }
   });
+  function positionExitDialog() {
+    if (!dialog.open) return;
+    const bounds = app.getBoundingClientRect();
+    const top = Math.max(0, bounds.top);
+    const bottom = Math.min(window.innerHeight, bounds.bottom);
+    dialog.style.left = `${bounds.left + bounds.width / 2}px`;
+    dialog.style.top = `${(top + bottom) / 2}px`;
+    dialog.style.maxWidth = `${bounds.width - 36}px`;
+  }
+  new ResizeObserver(positionExitDialog).observe(app);
+  window.addEventListener("resize", positionExitDialog);
+  window.addEventListener("scroll", positionExitDialog, { passive: true });
   dialog.addEventListener("close", () => {
     if (dialog.returnValue !== "leave") {
       if (screen === "lesson" && (["overview", "summary"].includes(current().type) || isExplain()) && tray.inert) narrate();
@@ -1219,10 +1357,21 @@
     setTray(true);
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !menu.hidden) {
+    if (event.key !== "Escape") return;
+    if (directory.open) {
+      event.preventDefault();
+      closeDirectory();
+    } else if (!menu.hidden) {
       closeMenu();
       get("captions-toggle").focus();
-    } else if (event.key === "Escape" && reader && !dialog.open) closeReader();
+    } else if (!classSettings.hidden) closeSettings(true);
+    else if (reader && !dialog.open) closeReader();
   });
-  window.addEventListener("pagehide", () => { stopVoice(); clearPractice(); });
+  document.addEventListener("click", (event) => {
+    if (!classControls.contains(event.target)) closeSettings();
+  }, true);
+  classControls.addEventListener("focusout", (event) => {
+    if (event.relatedTarget && !classControls.contains(event.relatedTarget)) closeSettings();
+  });
+  window.addEventListener("pagehide", () => { stopWelcome(); stopVoice(); clearPractice(); });
 })();
