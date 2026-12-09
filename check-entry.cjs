@@ -95,14 +95,45 @@ async function run() {
       await choose("12 岁及以下");
       await choose("还没想好", "查看推荐");
       await page.getByRole("heading", { name: "试试跟 Nancy 学" }).waitFor();
+      const preview = page.getByRole("img", { name: "Nancy 的课堂预览：黑板上是「出租车」和配图。" });
+      const nancy = preview.locator(".preview-nancy img");
+      await nancy.evaluate((img) => img.decode());
+      assert.match(await nancy.evaluate((img) => img.currentSrc), /teacher-talk-fallback\.webp$/);
+      assert.equal(await preview.locator("button, a, audio, video").count(), 0);
+      const stage = await preview.boundingBox();
+      const nancyFrame = await nancy.boundingBox();
+      assert.ok(stage.height > 200 && stage.width === width);
+      assert.ok(nancyFrame.x > stage.x && nancyFrame.height > 160);
+      const firstFrame = await nancy.screenshot();
+      await page.waitForTimeout(360);
+      assert.notDeepEqual(await nancy.screenshot(), firstFrame, "Nancy moves without a play interaction");
+      if (width === 390) {
+        const alternate = await button("自己学").boundingBox();
+        assert.ok(alternate.y + alternate.height <= height, "both choices fit on iPhone 14");
+      }
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.waitForFunction(() => {
+        const img = document.querySelector(".preview-nancy img");
+        return img?.complete && img.naturalWidth > 0 && img.currentSrc.endsWith("teacher-idle.png");
+      });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await language.selectOption("en");
+      await page.getByRole("img", { name: "Nancy’s classroom preview: the Chinese word for taxi and a picture on the board." }).waitFor();
       await language.selectOption("id");
       await page.getByRole("heading", { name: "Coba belajar bersama Nancy" }).waitFor();
+      await page.getByRole("img", { name: "Pratinjau kelas Nancy: kosakata Mandarin untuk taksi dan gambarnya di papan tulis." }).waitFor();
       await capture("indonesian");
       await language.selectOption("zh");
+      await nancy.evaluate((img) => img.decode());
       await capture("recommend");
+      await button("自己学").click();
+      await page.getByRole("heading", { name: "你选择了：自己学", exact: true }).waitFor();
+      await page.goBack();
+      await preview.waitFor();
       await link("返回").click();
       await choose("我想自己安排节奏", "查看推荐");
       await page.getByRole("heading", { name: "试试自己学" }).waitFor();
+      assert.equal(await page.locator(".classroom-preview").count(), 0);
       await button("跟 Nancy 学").click();
       await page.getByRole("heading", { name: "你选择了：跟 Nancy 学", exact: true }).waitFor();
       assert.match(page.url(), /#continue$/);

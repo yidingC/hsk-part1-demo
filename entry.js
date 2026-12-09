@@ -29,6 +29,7 @@
       back: "返回", sample: "播放示范", pause: "暂停示范", playFailed: "播放失败，请重试。",
       homeTitle: "学习", resultTitle: (mode) => `试试${mode === "teacher" ? "跟 Nancy 学" : "自己学"}`,
       modeTeacher: "跟 Nancy 学", modeSelf: "自己学", selectedMode: (mode) => `你选择了：${mode}`,
+      teacherPreview: "Nancy 的课堂预览：黑板上是「出租车」和配图。",
     },
     en: {
       tool: "Preview controls", language: "Language", reset: "Reset progress", resetConfirm: "Clear your questionnaire answers and selected learning style, and start again?",
@@ -52,6 +53,7 @@
       homeTitle: "Learn", resultTitle: (mode) => mode === "teacher" ? "Try learning with Nancy" : "Try self-study",
       modeTeacher: "Learn with Nancy", modeSelf: "Self-study", selectedMode: (mode) => `Selected: ${mode}`,
       modeTeacherShort: "Teacher-guided", modeSelfShort: "Self-paced",
+      teacherPreview: "Nancy’s classroom preview: the Chinese word for taxi and a picture on the board.",
     },
     id: {
       tool: "Kontrol pratinjau", language: "Bahasa", reset: "Atur ulang progres", resetConfirm: "Hapus jawaban dan pilihan cara belajarmu, lalu mulai dari pertanyaan pertama?",
@@ -75,6 +77,7 @@
       homeTitle: "Belajar", resultTitle: (mode) => mode === "teacher" ? "Coba belajar bersama Nancy" : "Coba belajar mandiri",
       modeTeacher: "Belajar bersama Nancy", modeSelf: "Belajar mandiri", selectedMode: (mode) => `Pilihan: ${mode}`,
       modeTeacherShort: "Dengan guru", modeSelfShort: "Mandiri",
+      teacherPreview: "Pratinjau kelas Nancy: kosakata Mandarin untuk taksi dan gambarnya di papan tulis.",
     },
   };
   let language = "zh";
@@ -154,13 +157,25 @@
       footer(btn(i === 3 ? text().recommendButton : text().next, "next", "cta main", "", answers[step.key] && answers[step.key] !== "skip" ? "" : "disabled") +
         (step.key === "age" ? btn(text().skipAge, "skip-age") : ""));
   };
+  const teacherPreview = () => `<div class="classroom-preview" role="img" aria-label="${text().teacherPreview}">
+    <div class="preview-board" aria-hidden="true">
+      <p class="preview-word" lang="zh-CN">出租车</p>
+      <p class="preview-pinyin" lang="zh-Latn">chū zū chē</p>
+      <img class="preview-vocabulary" src="./part1/assets/chuzuche.webp" alt="">
+    </div>
+    <picture class="preview-nancy" aria-hidden="true">
+      <source media="(prefers-reduced-motion: no-preference)" srcset="./part1/assets/teacher-talk-fallback.webp">
+      <img src="./assets/teacher-idle.png" alt="" width="786" height="1178">
+    </picture>
+    <div class="preview-desk" aria-hidden="true"></div>
+  </div>`;
   const result = () => {
     const [mode, reason] = recommend();
     const alt = mode === "teacher" ? "self" : "teacher";
-    const picture = mode === "teacher" ? "./assets/teacher-idle.png" : "./part1/assets/dialogue.webp";
-    return bar("HSK", "#q/3") + `<section class="content" data-screen="result">
+    const isTeacher = mode === "teacher";
+    return bar("HSK", "#q/3") + `<section class="content${isTeacher ? " teacher-result" : ""}" data-screen="result">
       <span class="tag">${text().recommended}</span>${lead(text().resultTitle(mode), reason)}
-      <img class="cover ${mode === "teacher" ? "teacher-cover" : ""}" src="${picture}" alt="">
+      ${isTeacher ? teacherPreview() : '<img class="cover" src="./part1/assets/dialogue.webp" alt="">'}
       </section>` + footer(btn(modeLabel(mode), "mode", "cta main", mode) +
         btn(alt === "self" ? text().modeSelf : text().modeTeacher, "mode", "quiet", alt));
   };
