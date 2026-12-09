@@ -104,6 +104,9 @@ async function run() {
       const nancyFrame = await nancy.boundingBox();
       assert.ok(stage.height > 200 && stage.width === width);
       assert.ok(nancyFrame.x > stage.x && nancyFrame.height > 160);
+      assert.match(await phone.evaluate((el) => getComputedStyle(el).backgroundImage), /green-board\.webp/);
+      assert.ok(await preview.evaluate((el) => ["::before", "::after"].every((part) =>
+        getComputedStyle(el, part).backgroundImage.startsWith("linear-gradient("))));
       const firstFrame = await nancy.screenshot();
       await page.waitForTimeout(360);
       assert.notDeepEqual(await nancy.screenshot(), firstFrame, "Nancy moves without a play interaction");
@@ -134,6 +137,7 @@ async function run() {
       await choose("我想自己安排节奏", "查看推荐");
       await page.getByRole("heading", { name: "试试自己学" }).waitFor();
       assert.equal(await page.locator(".classroom-preview").count(), 0);
+      assert.equal(await phone.evaluate((el) => getComputedStyle(el).backgroundImage), "none");
       await button("跟 Nancy 学").click();
       await page.getByRole("heading", { name: "你选择了：跟 Nancy 学", exact: true }).waitFor();
       assert.match(page.url(), /#continue$/);

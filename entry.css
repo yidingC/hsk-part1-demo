@@ -200,6 +200,17 @@ svg { width: 20px; height: 20px; vertical-align: middle; flex: none; }
 .tag { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 5px 10px; border-radius: 999px; background: var(--selected); color: var(--accent); font-size: .8125rem; font-weight: 700; }
 .cover { width: 100%; height: 164px; object-fit: cover; border-radius: 8px; background: #174639; }
 .content[data-screen=result] .cover { border-radius: 22px; background: var(--tile-violet); }
+.phone:has(> .teacher-result) {
+  --preview-veil: color-mix(in srgb, var(--page) 96%, transparent);
+  isolation: isolate;
+  overflow: clip;
+  background: #174639 url("./assets/green-board.webp") center / cover no-repeat;
+}
+.phone:has(> .teacher-result) > :is(.bar, .footer),
+.teacher-result > :is(.tag, .lead) {
+  position: relative;
+  z-index: 2;
+}
 .content.teacher-result {
   flex: 1;
   grid-template-rows: auto auto minmax(220px, 1fr);
@@ -209,11 +220,35 @@ svg { width: 20px; height: 20px; vertical-align: middle; flex: none; }
 }
 .classroom-preview {
   position: relative;
-  isolation: isolate;
-  overflow: hidden;
   margin-inline: -20px;
-  background: #174639 url("./assets/green-board.webp") center / cover no-repeat;
   color: #fff8e9;
+  pointer-events: none;
+}
+/* Anchor the fades to the scene so longer translated copy can move it down. */
+.classroom-preview::before,
+.classroom-preview::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+}
+.classroom-preview::before {
+  bottom: calc(100% - 54px);
+  height: 100%;
+  min-height: 25rem;
+  background: linear-gradient(to bottom,
+    var(--preview-veil) calc(100% - 158px),
+    color-mix(in srgb, var(--page) 88%, transparent) calc(100% - 70px),
+    color-mix(in srgb, var(--page) 50%, transparent) calc(100% - 32px),
+    transparent);
+}
+.classroom-preview::after {
+  top: calc(100% - 47px);
+  height: 14rem;
+  background: linear-gradient(to bottom,
+    transparent,
+    color-mix(in srgb, var(--page) 38%, transparent) 44px,
+    color-mix(in srgb, var(--page) 90%, transparent) 112px,
+    var(--preview-veil) 157px);
 }
 .preview-board {
   position: absolute;
@@ -247,9 +282,9 @@ svg { width: 20px; height: 20px; vertical-align: middle; flex: none; }
 }
 .preview-desk {
   position: absolute;
-  inset: auto 0 -1% 0;
-  height: 18%;
-  background: url("./assets/student-desk.webp") 50% bottom / cover no-repeat;
+  inset: 82% 0 -54px;
+  background: url("./assets/student-desk.webp") 52% top / cover no-repeat;
+  mask-image: linear-gradient(#000 52%, transparent);
 }
 .study-list { gap: 0; border-block: 1px solid var(--line); }
 .study-nav { display: flex; flex-wrap: wrap; gap: 4px 8px; border-block-end: 1px solid var(--line); }
