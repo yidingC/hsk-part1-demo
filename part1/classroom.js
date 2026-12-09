@@ -13,6 +13,7 @@
   const dialog = get("exit-dialog");
   const menu = get("caption-settings");
   const demoPanel = get("demo-panel");
+  demoPanel.parentElement.toggleAttribute("data-mobile-demo", new URLSearchParams(location.search).get("demo") === "1");
   const demoLocation = get("demo-location");
   const skipButton = get("skip-line");
   const skipLabel = get("skip-label");

@@ -6,6 +6,7 @@ const { chromium } = require("playwright");
 const { runInNewContext } = require("node:vm");
 
 const url = pathToFileURL(path.join(__dirname, "index.html")).href;
+const demoUrl = `${url}?demo=1`;
 const output = path.resolve(__dirname, "../.cache/hsk-part1");
 fs.mkdirSync(output, { recursive: true });
 
@@ -39,6 +40,23 @@ async function run() {
   const browser = await chromium.launch({ channel: "chrome" });
   const errors = [];
   try {
+    for (const colorScheme of ["light", "dark"]) {
+      const phone = await browser.newPage({
+        viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+        deviceScaleFactor: 3, colorScheme, reducedMotion: "reduce", offline: true,
+      });
+      await phone.goto(url);
+      await phone.addStyleTag({ content: ".preview-workspace > .part1 { --safe-top: 47px; --safe-bottom: 34px; }" });
+      assert.equal(await phone.locator("#demo-panel").isVisible(), false);
+      assert.deepEqual(await phone.locator("#app").boundingBox(), { x: 0, y: 0, width: 390, height: 844 });
+      assert.ok((await phone.locator(".topbar").boundingBox()).y >= 47);
+      const action = await phone.getByRole("button", { name: "进入教室", exact: true }).boundingBox();
+      assert.ok(action.y + action.height <= 844 - 34);
+      await phone.screenshot({ path: path.join(output, `iphone14-${colorScheme}.png`), scale: "css" });
+      await phone.goto(demoUrl);
+      assert.ok(await phone.locator("#demo-panel").isVisible());
+      await phone.close();
+    }
     const demoPage = await browser.newPage({ viewport: { width: 1200, height: 850 }, offline: true, reducedMotion: "reduce" });
     await demoPage.addInitScript(() => {
       const key = "ai-chinese-hsk-part1-01";
@@ -48,6 +66,8 @@ async function run() {
     const demoPicker = demoPage.getByRole("combobox", { name: "跳转课堂环节" });
     const demoSkip = demoPage.getByRole("button", { name: "跳过这句" });
     const appBox = await demoPage.locator("#app").boundingBox();
+    assert.equal(appBox.width, 390);
+    assert.equal(appBox.height, 844);
     const panelBox = await demoPage.locator("#demo-panel").boundingBox();
     assert.ok(panelBox.x > appBox.x + appBox.width, "the desktop tools sit beside the phone stage");
     assert.ok(await demoSkip.isDisabled());
@@ -85,7 +105,7 @@ async function run() {
     });
     const motionPage = await motionContext.newPage();
     await motionPage.addInitScript(() => { Math.random = () => 0; });
-    await motionPage.goto(url);
+    await motionPage.goto(demoUrl);
     const isMoving = () => motionPage.waitForFunction(() => {
       const video = document.querySelector("#teacher-motion");
       return video.closest(".stage").dataset.teacherVideo === "true" && !video.paused && video.currentTime > 0;
@@ -196,7 +216,7 @@ async function run() {
         Math.random = () => 0;
       });
       await page.clock.install();
-      await page.goto(url);
+      await page.goto(demoUrl);
       const button = (name) => page.getByRole("button", { name, exact: true });
       const rawClick = (name) => button(name).click();
       const advance = () => page.clock.runFor(12000);
