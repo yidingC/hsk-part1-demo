@@ -61,7 +61,60 @@ svg { width: 20px; height: 20px; vertical-align: middle; flex: none; }
   flex-direction: column;
 }
 @media (min-width: 768px) {
-  .phone { width: 390px; min-height: 844px; padding-block: 47px 34px; box-shadow: 0 0 48px #0e261924; }
+  .preview-shell { display: grid; grid-template: "phone tools" / 390px 230px; justify-content: center; align-items: start; gap: 18px; }
+  .phone { grid-area: phone; width: 390px; min-height: 844px; padding-block: 47px 34px; box-shadow: 0 0 48px #0e261924; }
+}
+.preview-tools {
+  display: grid;
+  grid-template-columns: minmax(90px, auto) minmax(150px, 220px);
+  align-items: center;
+  gap: 10px;
+  width: min(100% - 32px, 390px);
+  margin: 14px auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  font-size: .875rem;
+  font-weight: 650;
+}
+.preview-tools select, .preview-tools button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+  color: var(--text);
+  font: inherit;
+}
+.preview-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--error); }
+.preview-tools button svg { width: 16px; height: 16px; }
+.preview-tools button span { min-width: 0; overflow-wrap: break-word; }
+.preview-tools button:active { opacity: .75; }
+@media (min-width: 768px) {
+  .preview-tools { grid-area: tools; grid-template-columns: 1fr; width: 230px; margin: 14px 0; }
+}
+@media (max-width: 767px) {
+  .preview-shell {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  .phone { min-height: 0; padding-top: 0; }
+  .preview-tools {
+    grid-template-columns: minmax(0, 1fr) minmax(174px, 2fr);
+    margin-block: max(10px, env(safe-area-inset-top)) 10px;
+  }
+  .preview-tools button { grid-column: 1 / -1; }
+}
+@media (max-width: 290px) {
+  .preview-tools { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .preview-tools { box-shadow: none; }
 }
 .bar {
   display: grid;
