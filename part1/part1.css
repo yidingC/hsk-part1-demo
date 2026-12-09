@@ -668,6 +668,7 @@
 .part1 .grammar-tile:disabled { cursor: default; }
 .part1 .student-desk, .part1 .stage-caption, .part1 .desk-tray { pointer-events: none; }
 .part1 .desk-tray button { pointer-events: auto; }
+.part1 .hsk-return { margin-top: 6px; pointer-events: auto; text-decoration: none; }
 .part1[data-screen=door] .class-controls { visibility: hidden; }
 .part1 .only-screenreader {
   position: absolute;

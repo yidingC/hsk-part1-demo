@@ -13,7 +13,11 @@
   const dialog = get("exit-dialog");
   const menu = get("caption-settings");
   const demoPanel = get("demo-panel");
-  demoPanel.parentElement.toggleAttribute("data-mobile-demo", new URLSearchParams(location.search).get("demo") === "1");
+  const params = new URLSearchParams(location.search);
+  const fromHsk = params.get("from") === "hsk";
+  const resumeFromHsk = fromHsk && params.get("resume") === "1";
+  if (fromHsk) get("leave-classroom").textContent = "返回 HSK";
+  demoPanel.parentElement.toggleAttribute("data-mobile-demo", params.get("demo") === "1");
   const demoLocation = get("demo-location");
   const skipButton = get("skip-line");
   const skipLabel = get("skip-label");
@@ -586,7 +590,9 @@
     const step = current();
     tray.toggleAttribute("data-tall", !!(screen === "lesson" && (step.options || (step.kind && selection !== null) || step.type === "review-grammar")) || screen === "levels" || practiceState === "report");
     tray.toggleAttribute("data-report", practiceState === "report");
-    if (screen === "door") desk.innerHTML = btn("welcome", "进入教室", "primary", "arrow");
+    if (screen === "door") desk.innerHTML = btn(fromHsk ? (resumeFromHsk && saved !== null ? "resume" : "start") : "welcome",
+      resumeFromHsk && saved !== null ? "继续上次" : "进入教室", "primary", "arrow") +
+      (fromHsk ? `<a class="secondary hsk-return" href="../index.html#continue">返回 HSK</a>` : "");
     else if (screen === "done") desk.innerHTML = btn("start", "再学一遍", "primary", "replay");
     else if (screen === "welcome") desk.innerHTML = btn("levels", "选择级别", "primary", "arrow");
     else if (screen === "levels") {
@@ -1201,6 +1207,10 @@
   dialog.addEventListener("close", () => {
     if (dialog.returnValue !== "leave") {
       if (screen === "lesson" && (["overview", "summary"].includes(current().type) || isExplain()) && tray.inert) narrate();
+      return;
+    }
+    if (fromHsk) {
+      location.href = "../index.html#continue";
       return;
     }
     screen = "levels";
