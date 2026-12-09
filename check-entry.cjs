@@ -12,7 +12,8 @@ async function run() {
   const browser = await chromium.launch({ channel: "chrome" });
   try {
     const desktop = await browser.newPage({ viewport: { width: 1000, height: 900 } });
-    await desktop.goto(`${url}#q/0`);
+    await desktop.goto(url);
+    await desktop.waitForURL(`${url}#q/0`);
     const frame = await desktop.locator("#hsk").boundingBox();
     const rail = await desktop.locator(".preview-tools").boundingBox();
     assert.ok(rail.x >= frame.x + frame.width, "desktop tools sit to the right of the phone");
@@ -41,11 +42,18 @@ async function run() {
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await page.screenshot({ path: path.join(out, `${width}-${colorScheme}-${state}.png`), fullPage: true });
       };
+      const expectBlankFirstQuestion = async () => {
+        await page.waitForURL(`${url}#q/0`);
+        await page.getByRole("heading", { name: "你这次想做什么？", exact: true }).waitFor();
+        assert.equal(await phone.locator('[data-action="answer"][aria-pressed="false"]').count(), 3);
+        assert.ok(await button("继续").isDisabled());
+        assert.equal(await link("返回").count(), 0, "question one has no earlier demo page");
+      };
       const appBox = await phone.boundingBox();
       const toolsBox = await tools.boundingBox();
       assert.ok(toolsBox.y + toolsBox.height <= appBox.y, "the auxiliary controls are outside the phone screen");
-      await button("HSK 中文学习").click();
-      assert.ok(await button("继续").isDisabled());
+      await expectBlankFirstQuestion();
+      await capture("entry-blank");
       await button("准备 HSK 考试").click();
       await language.selectOption("en");
       assert.equal(await page.getByRole("heading", { name: "What brings you here today?" }).count(), 1);
@@ -58,6 +66,10 @@ async function run() {
       await button("先看看").click();
       await button("继续").click();
       await page.getByRole("heading", { name: "你现在会多少中文？" }).waitFor();
+      assert.ok(await button("继续").isDisabled());
+      await link("返回").click();
+      assert.equal(await button("先看看").getAttribute("aria-pressed"), "true");
+      await button("继续").click();
       await language.selectOption("en");
       assert.equal(await page.getByRole("heading", { name: "How much Chinese do you know?" }).count(), 1);
       await button("I’m just starting out").click();
@@ -146,12 +158,15 @@ async function run() {
       await capture("done");
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("hsk-learning-mode-v1")));
       assert.deepEqual(saved, { mode: "self" });
+      await button("重新推荐").click();
+      await expectBlankFirstQuestion();
       await page.goto(url);
-      await button("HSK 中文学习").click();
-      await page.getByRole("heading", { name: "你选择了：自己学", exact: true }).waitFor();
+      await expectBlankFirstQuestion();
+      await page.goto(`${url}#home`);
+      await expectBlankFirstQuestion();
       page.once("dialog", (dialog) => dialog.accept());
       await page.locator("#reset-progress").click();
-      await page.getByRole("heading", { name: "你这次想做什么？", exact: true }).waitFor();
+      await expectBlankFirstQuestion();
       assert.equal(await page.evaluate(() => localStorage.getItem("hsk-learning-mode-v1")), null);
       assert.deepEqual(errors, []);
       await page.close();
