@@ -4,7 +4,9 @@
 
 ## 体验样课
 
-下载或克隆本仓库，用浏览器打开 [`part1/index.html`](part1/index.html)。无需安装依赖或联网。桌面以 iPhone 14 的 390 × 844 竖屏尺寸预览，侧边演示控件可跳到指定环节或跳过当前口播。手机默认显示完整课堂；在地址末尾添加 `?demo=1` 可显示演示控件。
+用浏览器打开 [`index.html`](index.html)，点「HSK 中文学习」体验四问推荐。问卷答案不保存；只在本地记录上次选择的学法和自学小节。两种学法共用同一节 Part 1。
+
+也可直接打开 [`part1/index.html`](part1/index.html) 进入 Nancy 课堂。无需安装依赖或联网。桌面以 iPhone 14 的 390 × 844 竖屏尺寸预览，侧边演示控件可跳到指定环节或跳过当前口播。手机默认显示完整课堂；在课堂地址末尾添加 `?demo=1` 可显示演示控件。
 
 - 跟读反馈为演示，不调用麦克风，也不进行真实发音评测。
 - 学习进度保存在当前浏览器。老师画面和音频使用随仓库提供的演示素材。
@@ -12,4 +14,4 @@
 
 ## 流程检查
 
-如需运行自动化流程检查，请安装 Node.js 和 Chrome，在仓库根目录执行 `npm install --no-save playwright`，再运行 `node part1/check.cjs`。
+如需运行自动化流程检查，请安装 Node.js 和 Chrome，在仓库根目录执行 `npm install --no-save playwright`，再运行 `node check-entry.cjs` 和 `node part1/check.cjs`。
