@@ -7,24 +7,30 @@
   const sections = { words: "生词", grammar: "语法", dialogue: "课文" };
   const steps = [
     { key: "goal", title: "你这次想做什么？", options: [
-      ["exam", "准备 HSK 考试"], ["interest", "因为兴趣想学中文"], ["browse", "先看看"],
+      ["exam", "准备 HSK 考试", "📝", "为考试积累词汇、语法和听读能力"],
+      ["interest", "因为兴趣想学中文", "💬", "想听懂更多，也想用中文聊几句"],
+      ["browse", "先看看", "👀", "先了解一下，暂时没有固定目标"],
     ] },
     { key: "level", title: "你现在会多少中文？", options: [
-      ["new", "刚开始，还不太会"], ["some", "会一些词和简单句"], ["talk", "能用中文简单聊天"],
+      ["new", "刚开始，还不太会", "🌱", "还没学过，或刚接触中文"],
+      ["some", "会一些词和简单句", "📚", "能听懂或说出一些常见表达"],
+      ["talk", "能用中文简单聊天", "💬", "能聊日常话题，比如点餐、问路"],
     ] },
     { key: "age", title: "你的年龄段是？", note: "只用于这次推荐，不会保存。", options: [
-      ["child", "12 岁及以下"], ["teen", "13–17 岁"], ["adult", "18 岁及以上"],
+      ["child", "12 岁及以下", "🧒"], ["teen", "13–17 岁", "🎒"], ["adult", "18 岁及以上", "👤"],
     ] },
     { key: "preference", title: "你更喜欢怎么学？", options: [
-      ["teacher", "有人一步步带我学"], ["self", "我想自己安排节奏"], ["either", "还没想好"],
+      ["teacher", "有人一步步带我学", "🧑‍🏫", "先听示范，再跟着练"],
+      ["self", "我想自己安排节奏", "📖", "自己决定先学哪一部分"],
+      ["either", "还没想好", "✨", "两种方式都可以试试"],
     ] },
   ];
   const answers = {};
   let saved;
   try { saved = JSON.parse(localStorage.getItem(resumeKey)); } catch { /* Optional local storage. */ }
   const validMode = (mode) => mode === "teacher" || mode === "self";
-  const save = (mode, section) => {
-    saved = { mode, section };
+  const save = (mode) => {
+    saved = { mode };
     try { localStorage.setItem(resumeKey, JSON.stringify(saved)); } catch { /* Optional local storage. */ }
   };
   function recommend() {
@@ -42,28 +48,32 @@
     `<button type="button" class="${cls}" data-action="${action}" data-value="${value}" ${extra}>${label}</button>`;
   const link = (label, href, cls = "cta") => `<a class="${cls}" href="${href}">${label}</a>`;
   const back = (href) => `<a class="icon back" href="${href}" aria-label="返回" title="返回">${icon("arrow")}</a>`;
-  const bar = (label, href) => `<header class="bar">${href ? back(href) : "<span></span>"}<span>${label}</span></header>`;
+  const bar = (label, href, meter = "") => `<header class="bar${meter ? " question-bar" : ""}">${href ? back(href) : "<span></span>"}${meter || `<span>${label}</span>`}</header>`;
   const lead = (title, note = "") => `<div class="lead"><h1 tabindex="-1">${title}</h1>${note ? `<p class="muted">${note}</p>` : ""}</div>`;
   const sound = (id, label, i = 0) => btn(icon("audio"), "audio", "icon", `${id}-${i}`, `aria-label="播放${label}" title="播放${label}"`);
   const footer = (buttons) => `<footer class="footer">${buttons}</footer>`;
-  const teacherUrl = (resume = false) => `./part1/index.html?from=hsk${resume ? "&resume=1" : ""}`;
-  const home = () => bar("中文学习") + `<section class="content">${lead("学习")}
-    ${btn(`<span>HSK 中文学习</span>${icon("chevron")}`, "hsk", "choice")}</section>`;
-  const hub = () => bar("HSK", "#home") + `<section class="content">${lead("继续学中文")}
-    <div class="actions">${btn(`继续上次 · ${modeLabel(saved.mode)}`, "resume", "cta main")}
-    ${link("换一种学法", `#course/${saved.mode === "teacher" ? "self" : "teacher"}`)}
+  const card = (label, glyph, desc, tint, trailing) =>
+    `<span class="card-icon" data-tint="${tint}" aria-hidden="true">${glyph}</span>
+    <span class="card-copy"><strong>${label}</strong>${desc ? `<small>${desc}</small>` : ""}</span>
+    <span class="card-end" aria-hidden="true">${trailing}</span>`;
+  const home = () => `<section class="content" data-screen="home"><p class="brand">${icon("spark")} AI Chinese</p>${lead("学习")}
+    ${btn(card("HSK 中文学习", "📝", "找到适合你的学习方式", "amber", icon("chevron")), "hsk", "choice goal-card", "", 'aria-label="HSK 中文学习"')}</section>`;
+  const hub = () => bar("HSK", "#home") + `<section class="content" data-screen="done">
+    <span class="tag">${icon("check")} 已选学法</span>${lead(modeLabel(saved.mode))}
+    <div class="actions">${btn(`换成${modeLabel(saved.mode === "teacher" ? "self" : "teacher")}`, "mode", "cta", saved.mode === "teacher" ? "self" : "teacher")}
     ${link("重新推荐", "#q/0", "quiet")}</div></section>`;
   const question = (i) => {
     const step = steps[i];
     const entry = validMode(saved?.mode) ? "#continue" : "#home";
     const meter = `<div class="steps" aria-hidden="true">${steps.map((_, j) => `<span ${j <= i ? "data-active" : ""}></span>`).join("")}</div>`;
-    return bar("HSK · 学习推荐", i ? `#q/${i - 1}` : entry) +
-      `<section class="content" data-screen="question">${meter}<p class="step-label">第 ${i + 1} 题，共 4 题</p>${lead(step.title, step.note)}
-      <div class="choices" role="group" aria-label="${step.title}">${step.options.map(([value, label]) =>
-        btn(`${label}<span class="check">${icon("check")}</span>`, "answer", "choice", value, `aria-pressed="${answers[step.key] === value}"`)).join("")}</div></section>` +
+    return bar("", i ? `#q/${i - 1}` : entry, meter) +
+      `<section class="content" data-screen="question"><div class="question-head"><p class="step-label">第 ${i + 1} 题 / 共 4 题</p>${lead(step.title, step.note)}</div>
+      <div class="choices" role="group" aria-label="${step.title}">${step.options.map(([value, label, glyph, desc], j) =>
+        btn(card(label, glyph, desc, ["amber", "teal", "violet"][j],
+          `<span class="chevron">${icon("chevron")}</span><span class="check">${icon("check")}</span>`),
+          "answer", "choice goal-card", value, `aria-pressed="${answers[step.key] === value}" aria-label="${label}"${desc ? ` aria-description="${desc}"` : ""}`)).join("")}</div></section>` +
       footer(btn(i === 3 ? "查看推荐" : "继续", "next", "cta main", "", answers[step.key] && answers[step.key] !== "skip" ? "" : "disabled") +
-        (step.key === "age" ? btn("跳过年龄", "skip-age") : "") +
-        (step.key === "goal" && answers.goal === "browse" ? link("直接看看样课", "#course/self", "quiet") : ""));
+        (step.key === "age" ? btn("跳过年龄", "skip-age") : ""));
   };
   const result = () => {
     const [mode, reason] = recommend();
@@ -72,14 +82,9 @@
     return bar("HSK · 学习推荐", "#q/3") + `<section class="content" data-screen="result">
       <span class="tag">为你推荐</span>${lead(`先试试${modeLabel(mode)}`, reason)}
       <img class="cover ${mode === "teacher" ? "teacher-cover" : ""}" src="${picture}" alt="">
-      </section>` + footer(link(modeLabel(mode), `#course/${mode}`, "cta main") +
-        link(alt === "self" ? "我想自己学" : "我想跟 Nancy 学", `#course/${alt}`, "quiet"));
+      </section>` + footer(btn(modeLabel(mode), "mode", "cta main", mode) +
+        btn(alt === "self" ? "我想自己学" : "我想跟 Nancy 学", "mode", "quiet", alt));
   };
-  const course = (mode) => bar("HSK · 选课", answers.preference ? "#result" : validMode(saved?.mode) ? "#continue" : "#q/0") +
-    `<section class="content" data-screen="course"><span class="tag">${modeLabel(mode)}</span>${lead("选择一节课")}
-    <img class="cover" src="./part1/assets/dialogue.webp" alt="">
-    ${btn(`<span>Part 1 · 饭店对话<br><small>生词 · 语法 · 课文</small></span>${icon("chevron")}`, "start", "choice", mode)}
-    <p class="muted">目前开放一节体验课，分级课程暂未开放。</p></section>`;
   const row = (zh, py, en, play, image = "") =>
     `<div class="study-row">${image ? `<img src="./part1/assets/${image}.webp" alt="">` : ""}<div><strong>${zh}</strong>
     ${py ? `<small>${py}</small>` : ""}${en ? `<small lang="en">${en}</small>` : ""}<small class="audio-status" role="status"></small></div>${play}</div>`;
@@ -112,9 +117,9 @@
         ${exercises(lesson.extraQuestions, "听力练习")}`;
     } else {
       body = `<img class="cover" src="./part1/assets/dialogue.webp" alt="饭店对话场景"><div class="choices">${Object.entries(sections).map(([key, title]) =>
-        link(`${title}${icon("chevron")}`, `#study/${key}`, "choice")).join("")}</div>${link("换成跟 Nancy 学", "#course/teacher", "quiet")}`;
+        link(`${title}${icon("chevron")}`, `#study/${key}`, "choice")).join("")}</div>`;
     }
-    return bar("HSK · 自学", section ? "#study" : "#course/self") +
+    return bar("HSK · 自学", section ? "#study" : "#home") +
       `<section class="content" data-screen="study">${lead(section ? sections[section] : "Part 1 · 饭店对话")}${section ? tabs : ""}${body}</section>`;
   }
   let selectedAudio;
@@ -138,10 +143,9 @@
     }
     else if (view === "result" && steps.every(({ key }) => answers[key])) html = result();
     else if (view === "result") { location.replace("#q/0"); return; }
-    else if (view === "course" && validMode(arg)) html = course(arg);
+    else if (view === "course") { location.replace(validMode(saved?.mode) ? "#continue" : "#q/0"); return; }
     else if (view === "study") {
       const section = Object.hasOwn(sections, arg) ? arg : undefined;
-      save("self", section);
       html = study(section);
     }
     else if (view === "continue" && validMode(saved?.mode)) html = hub();
@@ -175,24 +179,16 @@
     if (!button || button.disabled) return;
     const { action, value } = button.dataset;
     if (action === "hsk") go(validMode(saved?.mode) ? "#continue" : "#q/0");
-    if (action === "start") {
+    if (action === "mode" && validMode(value)) {
       save(value);
-      if (value === "teacher") location.href = teacherUrl();
-      else go("#study");
-    }
-    if (action === "resume") {
-      if (saved.mode === "teacher") location.href = teacherUrl(true);
-      else go(Object.hasOwn(sections, saved.section) ? `#study/${saved.section}` : "#study");
+      if (location.hash === "#continue") route();
+      else go("#continue");
     }
     if (action === "answer") {
       const i = Number(location.hash.split("/")[1]);
       answers[steps[i].key] = value;
       app.querySelectorAll('[data-action="answer"]').forEach((el) => el.setAttribute("aria-pressed", String(el === button)));
       app.querySelector('[data-action="next"]').disabled = false;
-      if (i === 0) {
-        app.querySelector(".footer .quiet")?.remove();
-        if (value === "browse") app.querySelector(".footer").insertAdjacentHTML("beforeend", link("直接看看样课", "#course/self", "quiet"));
-      }
     }
     if (action === "next") advance();
     if (action === "skip-age") { answers.age = "skip"; advance(); }
