@@ -29,7 +29,8 @@ async function run() {
       await button("HSK 中文学习").click();
       assert.ok(await button("继续").isDisabled());
       await button("先看看").click();
-      assert.ok(await link("直接看看样课").isVisible());
+      assert.equal(await link("直接看看样课").count(), 0);
+      await capture("goal");
       await choose("因为兴趣想学中文");
       await choose("会一些词和简单句");
       await capture("age");
@@ -48,37 +49,23 @@ async function run() {
       await link("返回").click();
       await choose("我想自己安排节奏", "查看推荐");
       await page.getByRole("heading", { name: "先试试自己学" }).waitFor();
-      await link("自己学").click();
-      await button("Part 1 · 饭店对话 生词 · 语法 · 课文").click();
-      await link("生词").click();
-      await button("播放出租车").click();
-      assert.match(await page.locator("#sample").getAttribute("src"), /read-chuzuche-0.wav$/);
-      await capture("self-study");
-      await link("语法").click();
-      const order = page.locator("details").nth(4);
-      await order.locator("summary").click();
-      for (const tile of ["他", "是", "坐", "地铁", "来", "的", "。"]) {
-        await order.getByRole("button", { name: tile, exact: true }).click();
-      }
-      await order.getByRole("button", { name: "提交", exact: true }).click();
-      assert.equal(await order.getByRole("status").textContent(), "答对了。");
+      await button("我想跟 Nancy 学").click();
+      await page.getByRole("heading", { name: "跟 Nancy 学", exact: true }).waitFor();
+      assert.match(page.url(), /#continue$/);
+      await button("换成自己学").click();
+      await page.getByRole("heading", { name: "自己学", exact: true }).waitFor();
+      await capture("done");
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("hsk-learning-mode-v1")));
-      assert.deepEqual(saved, { mode: "self", section: "grammar" });
+      assert.deepEqual(saved, { mode: "self" });
       await page.goto(url);
       await button("HSK 中文学习").click();
-      await button("继续上次 · 自己学").click();
-      await page.getByRole("heading", { name: "语法", exact: true }).waitFor();
-      await page.goto(url);
-      await button("HSK 中文学习").click();
-      await link("换一种学法").click();
-      await button("Part 1 · 饭店对话 生词 · 语法 · 课文").click();
-      await page.waitForURL(/part1\/index\.html\?from=hsk$/);
-      await button("进入教室").click();
-      assert.equal(await page.locator("#app").getAttribute("data-screen"), "overview");
+      await page.getByRole("heading", { name: "自己学", exact: true }).waitFor();
+      await link("重新推荐").click();
+      await page.getByRole("heading", { name: "你这次想做什么？", exact: true }).waitFor();
       assert.deepEqual(errors, []);
       await page.close();
     }
-    console.log("HSK entry verified in 390px light/dark and 320px: questions, recommendations, both modes, and resume.");
+    console.log("HSK entry verified in 390px light/dark and 320px: questions, recommendations, both modes, and saved selection.");
   } finally {
     await browser.close();
   }
