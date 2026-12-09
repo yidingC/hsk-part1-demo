@@ -143,8 +143,6 @@ svg { width: 20px; height: 20px; vertical-align: middle; flex: none; }
 .content[data-screen=question] { flex: 1; padding-top: 8px; gap: 24px; }
 .question-head { display: grid; gap: 12px; }
 .question-bar { min-height: 64px; padding-inline: 20px; }
-.brand { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .875rem; font-weight: 750; }
-.brand svg { color: var(--accent); width: 16px; height: 16px; }
 .lead { display: grid; gap: 8px; }
 .muted, small { color: var(--muted); }
 .step-label { font-size: .875rem; font-weight: 700; color: var(--muted); }

@@ -10,7 +10,7 @@
   const strings = {
     zh: {
       tool: "演示辅助工具", language: "界面语言", reset: "重置进度", resetConfirm: "清空问卷答案和已选学法，从第一题重新开始？",
-      home: "学习", homeDesc: "找到适合你的学习方式", hsk: "HSK 中文学习", ageNote: "只用于这次推荐，不会保存。", step: (i) => `第 ${i} 题 / 共 4 题`,
+      hsk: "HSK 中文学习", ageNote: "只用于这次推荐，不会保存。", step: (i) => `第 ${i} 题 / 共 4 题`,
       questions: [
         ["你这次想做什么？", ["准备 HSK 考试", "因为兴趣想学中文", "先看看"], ["为考试积累词汇、语法和听读能力", "想听懂更多，也想用中文聊几句", "先了解一下，暂时没有固定目标"]],
         ["你现在会多少中文？", ["刚开始，还不太会", "会一些词和简单句", "能用中文简单聊天"], ["还没学过，或刚接触中文", "能听懂或说出一些常见表达", "能聊日常话题，比如点餐、问路"]],
@@ -27,13 +27,13 @@
       interestReason: "你已经会一些中文，可以按兴趣挑一个小节开始，也能随时回来重听。",
       selected: "已选学法", change: "更换学法", retake: "重新推荐",
       back: "返回", sample: "播放示范", pause: "暂停示范", playFailed: "播放失败，请重试。",
-      homeTitle: "学习", resultTitle: (mode) => `试试${mode === "teacher" ? "跟 Nancy 学" : "自己学"}`,
+      resultTitle: (mode) => `试试${mode === "teacher" ? "跟 Nancy 学" : "自己学"}`,
       modeTeacher: "跟 Nancy 学", modeSelf: "自己学", selectedMode: (mode) => `你选择了：${mode}`,
       teacherPreview: "Nancy 的课堂预览：黑板上是「出租车」和配图。",
     },
     en: {
       tool: "Preview controls", language: "Language", reset: "Reset progress", resetConfirm: "Clear your questionnaire answers and selected learning style, and start again?",
-      home: "Learning", homeDesc: "Find a way to learn that suits you", hsk: "HSK Chinese", ageNote: "Used only for this recommendation. Not saved.", step: (i) => `Question ${i} of 4`,
+      hsk: "HSK Chinese", ageNote: "Used only for this recommendation. Not saved.", step: (i) => `Question ${i} of 4`,
       questions: [
         ["What brings you here today?", ["Prepare for an HSK exam", "Learn Chinese for fun", "Just looking around"], ["Build vocabulary, grammar, and listening skills for the exam", "Understand more and chat in Chinese", "Explore first; no fixed goal yet"]],
         ["How much Chinese do you know?", ["I’m just starting out", "I know some words and simple sentences", "I can have simple conversations"], ["I’m new to Chinese or have only just started", "I understand or use some common phrases", "I can talk about everyday topics, like ordering food or asking directions"]],
@@ -50,14 +50,14 @@
       interestReason: "You already know some Chinese, so you can explore a topic that interests you and replay it whenever you like.",
       selected: "Learning style selected", change: "Change learning style", retake: "Start recommendation again",
       back: "Back", sample: "Play sample", pause: "Pause sample", playFailed: "Could not play audio. Please try again.",
-      homeTitle: "Learn", resultTitle: (mode) => mode === "teacher" ? "Try learning with Nancy" : "Try self-study",
+      resultTitle: (mode) => mode === "teacher" ? "Try learning with Nancy" : "Try self-study",
       modeTeacher: "Learn with Nancy", modeSelf: "Self-study", selectedMode: (mode) => `Selected: ${mode}`,
       modeTeacherShort: "Teacher-guided", modeSelfShort: "Self-paced",
       teacherPreview: "Nancy’s classroom preview: the Chinese word for taxi and a picture on the board.",
     },
     id: {
       tool: "Kontrol pratinjau", language: "Bahasa", reset: "Atur ulang progres", resetConfirm: "Hapus jawaban dan pilihan cara belajarmu, lalu mulai dari pertanyaan pertama?",
-      home: "Belajar", homeDesc: "Temukan cara belajar yang cocok", hsk: "Belajar bahasa Mandarin HSK", ageNote: "Hanya digunakan untuk rekomendasi ini dan tidak disimpan.", step: (i) => `Pertanyaan ${i} dari 4`,
+      hsk: "Belajar bahasa Mandarin HSK", ageNote: "Hanya digunakan untuk rekomendasi ini dan tidak disimpan.", step: (i) => `Pertanyaan ${i} dari 4`,
       questions: [
         ["Apa tujuanmu belajar kali ini?", ["Persiapan ujian HSK", "Belajar karena tertarik", "Lihat-lihat dulu"], ["Menambah kosakata, tata bahasa, dan kemampuan menyimak untuk ujian", "Lebih memahami bahasa Mandarin dan mencoba bercakap-cakap", "Melihat-lihat dulu tanpa tujuan khusus"]],
         ["Sejauh mana kemampuan bahasa Mandarinmu?", ["Baru mulai belajar", "Tahu beberapa kata dan kalimat sederhana", "Bisa bercakap-cakap sederhana"], ["Belum pernah belajar atau baru mulai", "Memahami atau menggunakan beberapa ungkapan umum", "Bisa membicarakan hal sehari-hari, seperti memesan makanan atau bertanya arah"]],
@@ -74,7 +74,7 @@
       interestReason: "Kamu sudah tahu beberapa hal dalam bahasa Mandarin. Jelajahi topik yang menarik dan dengarkan ulang kapan saja.",
       selected: "Cara belajar dipilih", change: "Ganti cara belajar", retake: "Ulangi rekomendasi",
       back: "Kembali", sample: "Putar contoh", pause: "Jeda contoh", playFailed: "Audio tidak dapat diputar. Silakan coba lagi.",
-      homeTitle: "Belajar", resultTitle: (mode) => mode === "teacher" ? "Coba belajar bersama Nancy" : "Coba belajar mandiri",
+      resultTitle: (mode) => mode === "teacher" ? "Coba belajar bersama Nancy" : "Coba belajar mandiri",
       modeTeacher: "Belajar bersama Nancy", modeSelf: "Belajar mandiri", selectedMode: (mode) => `Pilihan: ${mode}`,
       modeTeacherShort: "Dengan guru", modeSelfShort: "Mandiri",
       teacherPreview: "Pratinjau kelas Nancy: kosakata Mandarin untuk taksi dan gambarnya di papan tulis.",
@@ -104,6 +104,8 @@
     ] },
   ];
   const answers = {};
+  const hasCompletedQuestionnaire = () => steps.every(({ key }) => answers[key]);
+  const clearAnswers = () => Object.keys(answers).forEach((key) => delete answers[key]);
   let saved;
   try { saved = JSON.parse(localStorage.getItem(resumeKey)); } catch { /* Optional local storage. */ }
   const validMode = (mode) => mode === "teacher" || mode === "self";
@@ -134,18 +136,15 @@
     `<span class="card-icon" data-tint="${tint}" aria-hidden="true">${glyph}</span>
     <span class="card-copy"><strong>${label}</strong>${desc ? `<small>${desc}</small>` : ""}</span>
     <span class="card-end" aria-hidden="true">${trailing}</span>`;
-  const home = () => `<section class="content" data-screen="home"><p class="brand">${icon("spark")} AI Chinese</p>${lead(text().homeTitle)}
-    ${btn(card(text().hsk, "📝", text().homeDesc, "amber", icon("chevron")), "hsk", "choice goal-card", "", `aria-label="${text().hsk}"`)}</section>`;
-  const hub = () => bar("HSK", "#home") + `<section class="content" data-screen="done">
+  const hub = () => bar("HSK", hasCompletedQuestionnaire() ? "#result" : "#q/0") + `<section class="content" data-screen="done">
     <span class="tag">${icon("check")} ${text().selected}</span>${lead(text().selectedMode(modeLabel(saved.mode)))}
     <div class="actions">${btn(text().change, "mode", "cta", saved.mode === "teacher" ? "self" : "teacher")}
-    ${link(text().retake, "#q/0", "quiet")}</div></section>`;
+    ${btn(text().retake, "retake")}</div></section>`;
   const question = (i) => {
     const step = steps[i];
     const [title, labels, descriptions] = text().questions[i];
-    const entry = validMode(saved?.mode) ? "#continue" : "#home";
     const meter = `<div class="steps" aria-hidden="true">${steps.map((_, j) => `<span ${j <= i ? "data-active" : ""}></span>`).join("")}</div>`;
-    return bar("", i ? `#q/${i - 1}` : entry, meter) +
+    return bar("", i ? `#q/${i - 1}` : "", meter) +
       `<section class="content" data-screen="question"><div class="question-head"><p class="step-label">${text().step(i + 1)}</p>${lead(title, step.key === "age" ? text().ageNote : "")}</div>
       <div class="choices" role="group" aria-label="${title}">${step.options.map(([value, glyph], j) => {
         const label = labels[j];
@@ -213,7 +212,7 @@
       body = `<img class="cover" src="./part1/assets/dialogue.webp" alt="饭店对话场景"><div class="choices">${Object.entries(sections).map(([key, title]) =>
         link(`${title}${icon("chevron")}`, `#study/${key}`, "choice")).join("")}</div>`;
     }
-    return bar("HSK · 自学", section ? "#study" : "#home") +
+    return bar("HSK · 自学", section ? "#study" : "#q/0") +
       `<section class="content" data-screen="study">${lead(section ? sections[section] : "Part 1 · 饭店对话")}${section ? tabs : ""}${body}</section>`;
   }
   let selectedAudio;
@@ -235,15 +234,13 @@
       if (missing !== -1) { location.replace(`#q/${missing}`); return; }
       html = question(i);
     }
-    else if (view === "result" && steps.every(({ key }) => answers[key])) html = result();
-    else if (view === "result") { location.replace("#q/0"); return; }
-    else if (view === "course") { location.replace(validMode(saved?.mode) ? "#continue" : "#q/0"); return; }
+    else if (view === "result" && hasCompletedQuestionnaire()) html = result();
     else if (view === "study") {
       const section = Object.hasOwn(sections, arg) ? arg : undefined;
       html = study(section);
     }
     else if (view === "continue" && validMode(saved?.mode)) html = hub();
-    else html = home();
+    else { location.replace("#q/0"); return; }
     app.innerHTML = html;
     document.documentElement.lang = language === "zh" ? "zh-CN" : language;
     document.title = text().hsk;
@@ -276,7 +273,10 @@
     const button = event.target.closest("button[data-action]");
     if (!button || button.disabled) return;
     const { action, value } = button.dataset;
-    if (action === "hsk") go(validMode(saved?.mode) ? "#continue" : "#q/0");
+    if (action === "retake") {
+      clearAnswers();
+      go("#q/0");
+    }
     if (action === "mode" && validMode(value)) {
       save(value);
       if (location.hash === "#continue") route();
@@ -348,7 +348,7 @@
   });
   resetButton.addEventListener("click", () => {
     if (!window.confirm(text().resetConfirm)) return;
-    Object.keys(answers).forEach((key) => delete answers[key]);
+    clearAnswers();
     saved = null;
     try {
       localStorage.removeItem(resumeKey);
