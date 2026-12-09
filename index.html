@@ -10,7 +10,18 @@
   <script defer src="./entry.js"></script>
 </head>
 <body>
-  <main class="phone" id="hsk"></main>
+  <div class="preview-shell">
+    <aside class="preview-tools" aria-label="辅助工具">
+      <label for="preview-language">界面语言</label>
+      <select id="preview-language">
+        <option value="zh" lang="zh-CN">中文</option>
+        <option value="en" lang="en">English</option>
+        <option value="id" lang="id">Bahasa Indonesia</option>
+      </select>
+      <button id="reset-progress" type="button">重置进度</button>
+    </aside>
+    <main class="phone" id="hsk"></main>
+  </div>
   <audio id="sample" preload="none"></audio>
   <noscript>请开启 JavaScript，或直接进入 <a href="./part1/index.html">Nancy 课堂</a>。</noscript>
 </body>
