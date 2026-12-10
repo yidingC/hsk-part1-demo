@@ -177,7 +177,9 @@
   justify-self: center;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
+  max-width: 100%;
   min-height: 44px;
   padding: 0 8px;
   border: 0;
@@ -186,11 +188,13 @@
   color: var(--gold);
   font-size: 14px;
   font-weight: 750;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-align: center;
 }
 .part1 .course-trigger:is(:hover, :active, [aria-expanded=true]) { background: #275345; }
 .part1 .course-trigger svg {
   display: block;
+  flex: none;
   width: 14px;
   height: 14px;
   rotate: 90deg;
@@ -242,14 +246,35 @@
 }
 .part1 .course-directory-heading {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   padding: 8px 12px;
   border-bottom: 1px solid #d4e2d729;
 }
 .part1 .course-directory-heading h2 { font-size: 20px; }
-.part1 .course-directory-heading p { color: var(--soft); font-size: 12px; }
+.part1 .course-directory-heading h2 small { color: var(--soft); font-size: 12px; font-weight: 500; }
+.part1 .course-directory-heading h2:focus { outline: none; }
+.part1 #course-directory-title { align-self: center; min-width: 0; }
+.part1 .course-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: -6px 0 0 -5px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--gold);
+  font-size: 13px;
+}
+.part1 .course-back:is(:hover, :active) { background: #275345; }
+.part1 .course-back svg { width: 14px; height: 14px; rotate: 180deg; }
+.part1 .course-levels { display: grid; gap: 4px; padding: 4px; list-style: none; }
+.part1 .course-levels .course-row { min-height: 49px; }
+.part1 .course-levels li + li { border-top: 1px solid #d4e2d729; }
+.part1 .course-levels .course-row svg { width: 14px; height: 14px; color: var(--soft); }
 .part1 .course-directory-heading .icon-button { border-color: transparent; background: transparent; }
 .part1 .course-directory-heading .icon-button:hover { background: #275345; }
 .part1 .course-lessons { min-height: 0; padding: 4px 8px 8px; overflow-y: auto; overscroll-behavior: contain; }
@@ -292,8 +317,22 @@
   font-size: 14px;
   text-align: start;
 }
-.part1 .course-row[aria-current=true] { border-color: #d4e2d74a; background: #21483d; }
 .part1 .course-row:not(:disabled):is(:hover, :active) { background: #2c584a; }
+.part1 .course-row[aria-pressed=true] { border-color: #e7ce8880; background: #21483d; }
+.part1 .course-check { display: inline-flex; flex: none; color: var(--gold); }
+.part1 .course-check svg { width: 16px; height: 16px; }
+.part1 .course-confirm {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid #d4e2d729;
+}
+.part1 .course-confirm p { color: var(--soft); font-size: 12px; text-align: center; }
+.part1 .course-confirm .course-notice { color: var(--gold); font-weight: 650; }
+.part1 .course-confirm .course-notice:empty { margin-top: -6px; }
+.part1 .course-confirm .primary { box-shadow: none; }
+.part1 .course-confirm .primary:disabled { background: #25463d; color: var(--soft); }
 .part1 .course-row:disabled { color: var(--soft); cursor: default; }
 .part1 .course-row img { flex: none; object-fit: cover; border-radius: 5px; }
 .part1 .course-copy { display: grid; flex: 1; gap: 1px; }
@@ -524,6 +563,16 @@
 .part1 .overview-number { font-variant-numeric: tabular-nums; }
 .part1 .overview-notes strong + p { font-size: 14px; }
 .part1 .overview-notes .meaning { margin-top: 2px; font-size: 11px; color: var(--soft); }
+.part1 .preview-sample-note { color: var(--soft); font-size: 12px; line-height: 1.35; }
+.part1 .staged-course-notice {
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #173b33;
+  color: var(--gold);
+  font-size: 13px;
+  text-align: center;
+}
+.part1 .staged-course-notice:empty { visibility: hidden; margin-bottom: -5px; padding: 0; }
 .part1 .level-drawer {
   display: grid;
   gap: 8px;
@@ -938,6 +987,8 @@
   .part1 .order-analysis-tip { padding-top: 5px; }
 }
 @media (max-width: 360px) and (max-height: 600px) {
+  .part1 .topbar { padding-inline: 8px; }
+  .part1 .course-trigger { padding-inline: 4px; }
   .part1[data-sideboard] .read-board .board-picture { max-height: 65px; }
   .part1 .order-line:has(.grammar-tile:disabled) .grammar-tile {
     min-width: 34px;

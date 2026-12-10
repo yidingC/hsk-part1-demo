@@ -48,6 +48,18 @@
   }));
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const storageKey = "ai-chinese-hsk-part1-01";
+  const courseCatalog = [
+    { level: 1, lessons: [5, 5, 5, 5, 5] },
+    { level: 2, lessons: [4, 5, 3], preview: true },
+  ];
+  const sampleCourse = { level: 1, lesson: 1, part: 1 };
+  const previewCourse = { level: 2, lesson: 1, part: 1 };
+  let directoryLevel = null;
+  let directoryOpener = null;
+  let pendingCourse = null;
+  let stagedCourse = null;
+  let courseUnavailable = false;
+  let directoryUnavailable = false;
   const lessons = [
     { type: "overview", voice: "overview" },
     ...words.map((item, index) => ({ type: "word", voice: item.sample, item, index })),
@@ -104,6 +116,7 @@
   let explainLine = -1;
   let explainDone = false;
   let overviewLine = -1;
+  let overviewFromPreview = false;
   let lastCaption = null;
   let play = null;
   let practiceTimer;
@@ -232,7 +245,7 @@
     delete stage.dataset.welcomeVideo;
   }
   function syncWelcome() {
-    if (screen !== "door" || document.hidden || reducedMotion.matches) return stopWelcome();
+    if (screen !== "door" || stagedCourse || document.hidden || reducedMotion.matches) return stopWelcome();
     if (welcomeMotion.ended || welcomeMotion.error) return;
     welcomeMotion.src ||= welcomeMotion.dataset.src;
     welcomeMotion.play().catch(stopWelcome);
@@ -427,9 +440,12 @@
         <p class="vocab-pinyin" lang="zh-Latn">${word.py}</p>${heading(word.zh, "vocab-word")}
       </div>${sample()}</div>${image ? picture(image, "vocab-picture", alt) : ""}`;
   }
-  function overviewBoard() {
-    return heading("今天学什么") + `<ol class="overview-notes">${overview.map(([title, text, , textEn], i) =>
-      `<li${i > overviewLine ? " hidden" : ""}${i === overviewLine && play ? ' data-current="true"' : ""}>
+  function overviewBoard(preview = false) {
+    const sampleNote = preview && isPreviewCourse(stagedCourse)
+      ? `<p class="preview-sample-note">${ui("演示板书 · 来自 HSK 1")}</p>` : "";
+    return heading(preview ? "本节预览" : "今天学什么") + sampleNote +
+      `<ol class="overview-notes">${overview.map(([title, text, , textEn], i) =>
+      `<li${!preview && !overviewFromPreview && i > overviewLine ? " hidden" : ""}${!preview && i === overviewLine && play ? ' data-current="true"' : ""}>
         <span class="overview-number" aria-hidden="true">0${i + 1}</span>
         <div><strong>${ui(title)}</strong><p>${learnerText(text, textEn)}</p></div>
       </li>`).join("")}</ol>`;
@@ -560,7 +576,12 @@
     deep.removeAttribute("aria-label");
     deep.innerHTML = "";
     switch (screen === "lesson" ? step.type : screen) {
-      case "door": board.innerHTML = heading("欢迎来到 HSK 中文课堂") + `<p class="description">${ui("Nancy 老师")}</p>`; break;
+      case "door":
+        board.innerHTML = !stagedCourse
+          ? heading("欢迎来到 HSK 中文课堂") + `<p class="description">${ui("Nancy 老师")}</p>`
+          : isSampleCourse(stagedCourse) || isPreviewCourse(stagedCourse)
+            ? overviewBoard(true) : heading("暂未开放");
+        break;
       case "welcome": board.innerHTML = heading("HSK 中文课堂"); break;
       case "levels": board.innerHTML = heading("选择 HSK 级别"); break;
       case "overview": board.innerHTML = overviewBoard(); break;
@@ -621,7 +642,14 @@
     if (screen === "door") {
       const integratedEntry = fromHsk || fromStudy;
       const hasProgress = resumeOnEntry && saved !== null;
-      desk.innerHTML = btn(hasProgress ? "resume" : integratedEntry ? "courses" : "welcome",
+      if (stagedCourse) {
+        const playable = isSampleCourse(stagedCourse);
+        const preview = isPreviewCourse(stagedCourse);
+        const label = playable && saved !== null ? "继续上次" : playable || preview ? "开始上课" : "暂未开放";
+        desk.innerHTML = `<p id="staged-course-notice" class="staged-course-notice" role="status">${courseUnavailable ? ui("暂未开放") : ""}</p>` +
+          btn("start-selected", label, "primary", "arrow", playable || preview ? "" : "disabled") +
+          btn("courses", "选择课程", "course-link");
+      } else desk.innerHTML = btn(hasProgress ? "resume" : integratedEntry ? "courses" : "welcome",
         hasProgress ? "继续上次" : integratedEntry ? "选择课程" : "进入教室", "primary", "arrow") +
         (hasProgress ? btn("courses", "选择课程", "course-link") : "");
     }
@@ -724,36 +752,86 @@
     settingsTrigger.setAttribute("aria-expanded", "false");
     if (restoreFocus) settingsTrigger.focus({ preventScroll: true });
   }
-  function renderDirectory() {
-    const lessonCount = 5;
-    const partCount = 5;
-    courseList.innerHTML = Array.from({ length: lessonCount }, (_, lessonIndex) => {
-      const isCurrentLesson = lessonIndex === 0;
+  const hasCurrentCourse = () => screen === "lesson" || screen === "done" || saved !== null || !!lastCompletion;
+  const coursePath = (course) => ui("{level} · 第 {lesson} 课 · Part {part}", {
+    ...course, level: `HSK ${course.level}`,
+  });
+  const matchesCourse = (course, target) => course?.level === target.level &&
+    course.lesson === target.lesson && course.part === target.part;
+  const isSampleCourse = (course) => matchesCourse(course, sampleCourse);
+  const isPreviewCourse = (course) => matchesCourse(course, previewCourse);
+  function renderCoursePath() {
+    const course = (screen === "door" && stagedCourse) || (hasCurrentCourse() && sampleCourse);
+    const path = course ? coursePath(course) : ui("课程目录");
+    get("course-path").textContent = path;
+    courseTrigger.setAttribute("aria-label", course ? ui("换课程：{path}", { path }) : path);
+  }
+  function updateCourseSelection() {
+    const start = get("course-start");
+    const preview = isPreviewCourse(pendingCourse);
+    const canConfirm = preview || isSampleCourse(pendingCourse);
+    get("course-confirm").hidden = directoryLevel === null || screen === "door";
+    get("course-selection").textContent = pendingCourse ? coursePath(pendingCourse) : ui("请选择一个 Part");
+    get("course-unavailable").textContent = directoryUnavailable ? ui("暂未开放") : "";
+    start.disabled = !canConfirm;
+    const label = preview || !pendingCourse ? "开始上课" : !canConfirm ? "暂未开放" :
+      screen === "lesson" ? "继续本课" : saved !== null ? "继续上次" : "开始上课";
+    start.innerHTML = `${icon("arrow")}${ui(label)}`;
+    for (const row of courseList.querySelectorAll('[data-action="select-part"]')) {
+      const selected = pendingCourse?.lesson === Number(row.dataset.lesson) &&
+        pendingCourse.part === Number(row.dataset.option);
+      row.setAttribute("aria-pressed", String(selected));
+      row.querySelector(".course-check").hidden = !selected;
+    }
+  }
+  function renderDirectory(expandedLesson = 0) {
+    const title = get("course-directory-title");
+    const selectedLevel = courseCatalog.find(({ level }) => level === directoryLevel);
+    if (!selectedLevel) {
+      title.innerHTML = `<h2 tabindex="-1">${ui("选择 HSK 级别")}</h2>`;
+      courseList.innerHTML = `<ul class="course-levels">${courseCatalog.map(({ level, preview }) => `<li>
+        <button type="button" class="course-row" data-action="course-level" data-option="${level}">
+          <strong class="course-copy">HSK ${level}</strong>
+          ${preview ? `<span class="course-unavailable">${ui("示例目录")}</span>` : ""}${icon("chevron")}
+        </button></li>`).join("")}</ul>`;
+      updateCourseSelection();
+      return;
+    }
+    title.innerHTML = `${btn("course-levels", ui("全部级别"), "course-back", "chevron")}
+      <h2 tabindex="-1">HSK ${selectedLevel.level}${selectedLevel.preview ? ` <small>${ui("示例目录")}</small>` : ""}</h2>`;
+    courseList.innerHTML = selectedLevel.lessons.map((partCount, lessonIndex) => {
+      const lesson = lessonIndex + 1;
       const parts = Array.from({ length: partCount }, (_, partIndex) => {
-        if (isCurrentLesson && partIndex === 0) {
-          return `<li>
-            <button type="button" class="course-row" data-action="current-course" aria-current="true">
-              <img src="./assets/dialogue.webp" width="48" height="36" alt="">
-              <span class="course-copy"><strong>Part 1</strong><small>${ui("课文：在饭店")}</small></span>
-              <span id="current-course-action" class="course-status"></span>
-            </button>
-          </li>`;
-        }
+        const part = partIndex + 1;
+        const course = { level: selectedLevel.level, lesson, part };
+        const available = isSampleCourse(course);
         return `<li>
-          <button type="button" class="course-row" disabled>
-            <span class="course-copy">Part ${partIndex + 1}</span>
-            <span class="course-unavailable">${ui("暂未开放")}</span>
+          <button type="button" class="course-row" data-action="select-part" data-lesson="${lesson}" data-option="${part}"${available && hasCurrentCourse() ? ' aria-current="true"' : ""}>
+            ${available ? '<img src="./assets/dialogue.webp" width="48" height="36" alt="">' : ""}
+            <span class="course-copy">${available ? `<strong>Part ${part}</strong><small>${ui("课文：在饭店")}</small>` : `Part ${part}`}</span>
+            ${available || isPreviewCourse(course) ? "" : `<span class="course-unavailable">${ui("暂未开放")}</span>`}
+            <span class="course-check" aria-hidden="true" hidden>${icon("check")}</span>
           </button>
         </li>`;
       }).join("");
-      return `<details class="course-lesson" name="hsk-1-lessons"${isCurrentLesson ? " open" : ""}>
-        <summary><span>${ui("第 {n} 课", { n: lessonIndex + 1 })}</span><span data-icon="chevron" aria-hidden="true"></span></summary>
+      return `<details class="course-lesson" name="directory-lessons" data-lesson="${lesson}"${lesson === expandedLesson ? " open" : ""}>
+        <summary><span>${ui("第 {n} 课", { n: lesson })}</span>${icon("chevron")}</summary>
         <ul class="course-parts">${parts}</ul>
       </details>`;
     }).join("");
+    updateCourseSelection();
   }
-  function openDirectory() {
+  function showDirectoryLevel(level) {
+    directoryLevel = level;
+    directoryUnavailable = false;
+    const reference = (screen === "door" && stagedCourse) || (hasCurrentCourse() && sampleCourse);
+    pendingCourse = reference && reference.level === level ? reference : null;
+    renderDirectory(pendingCourse?.lesson || 0);
+    courseList.scrollTop = 0;
+  }
+  function openDirectory(opener = courseTrigger) {
     if (directory.open || dialog.open) return;
+    directoryOpener = opener;
     closeSettings();
     if (reader?.active) stopVoice();
     else if (!reader && (play || practiceBusy())) {
@@ -768,8 +846,7 @@
       if (retryNarration) directory.dataset.restartNarration = "";
       else if (tray.inert) unlock();
     }
-    get("current-course-action").textContent = ui(screen === "lesson" ? "继续本课" : saved === null ? "开始学习" : "继续上次");
-    courseList.firstElementChild.open = true;
+    showDirectoryLevel((screen === "door" && stagedCourse?.level) || (hasCurrentCourse() ? sampleCourse.level : null));
     directory.show();
     courseList.scrollTop = 0;
     classroom.inert = true;
@@ -783,16 +860,20 @@
     classroom.inert = false;
     courseTrigger.setAttribute("aria-expanded", "false");
     if (restart && restartNarration) narrate();
-    if (focus) courseTrigger.focus({ preventScroll: true });
+    if (focus) (directoryOpener?.isConnected ? directoryOpener : courseTrigger).focus({ preventScroll: true });
+    directoryOpener = null;
   }
   function render(focus = false) {
     const step = current();
     app.dataset.screen = screen === "lesson" ? step.type : screen;
     const sideboard = sideExercise(step) || step.item?.image || ["overview", "word", "meaning", "vocab-choice", "review-word", "listen"].includes(step.type);
-    app.toggleAttribute("data-sideboard", screen === "lesson" && !!sideboard);
+    const preview = screen === "door" && !!stagedCourse;
+    app.toggleAttribute("data-course-preview", preview);
+    app.toggleAttribute("data-sideboard", preview || (screen === "lesson" && !!sideboard));
     app.querySelector("[data-action=exit]").hidden = screen !== "lesson";
     get("app-home").hidden = screen !== "door";
-    courseTrigger.hidden = !(screen === "lesson" || screen === "done" || (screen === "door" && (saved !== null || fromHsk || fromStudy)));
+    courseTrigger.hidden = !(screen === "lesson" || screen === "done" || (screen === "door" && (stagedCourse || saved !== null || fromHsk || fromStudy)));
+    renderCoursePath();
     app.querySelector(".topbar .brand").hidden = !courseTrigger.hidden;
     get("settings-playback").hidden = screen === "door";
     progress();
@@ -899,6 +980,9 @@
     reader = null;
     clearPractice();
     caption(null);
+    overviewFromPreview = lessons[i]?.type === "overview" && screen === "door" && isSampleCourse(stagedCourse);
+    stagedCourse = null;
+    courseUnavailable = false;
     screen = "lesson";
     index = i;
     if (!demoMode) {
@@ -1128,17 +1212,15 @@
   }
   get("classroom-language").addEventListener("change", (event) => {
     locale.setLanguage(event.target.value);
-    const expandedLesson = [...courseList.children].findIndex((el) => el.open);
+    const expandedLesson = Number(courseList.querySelector("details[open]")?.dataset.lesson || 0);
     const courseScroll = courseList.scrollTop;
     const boardScroll = deep.scrollTop;
     const openGloss = app.querySelector('[data-action="gloss"][aria-expanded="true"]')?.getAttribute("aria-controls");
     localizeStaticUI();
     setupDemoLocations();
-    renderDirectory();
-    courseList.firstElementChild.open = false;
-    if (expandedLesson !== -1) courseList.children[expandedLesson].open = true;
+    renderDirectory(expandedLesson);
     courseList.scrollTop = courseScroll;
-    get("current-course-action").textContent = ui(screen === "lesson" ? "继续本课" : saved === null ? "开始学习" : "继续上次");
+    renderCoursePath();
     if (reader) {
       progress();
       syncDemoLocation();
@@ -1154,7 +1236,6 @@
     updateDialoguePlayer();
   });
   localizeStaticUI();
-  renderDirectory();
   app.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
   demoPanel.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
   setupDemoLocations();
@@ -1173,6 +1254,8 @@
     stopVoice();
     reader = null;
     clearPractice();
+    stagedCourse = null;
+    courseUnavailable = false;
     screen = target;
     caption(null);
     setTray(target !== "welcome", false);
@@ -1206,7 +1289,7 @@
     updateDialoguePlayer();
   });
   welcomeMotion.addEventListener("playing", () => {
-    if (screen !== "door" || document.hidden || reducedMotion.matches) return stopWelcome();
+    if (screen !== "door" || stagedCourse || document.hidden || reducedMotion.matches) return stopWelcome();
     stage.dataset.welcomeVideo = "true";
   });
   welcomeMotion.addEventListener("ended", stopWelcome);
@@ -1231,10 +1314,42 @@
       }
     } else if (action === "courses") {
       if (directory.open) closeDirectory();
-      else openDirectory();
+      else openDirectory(button);
     } else if (action === "close-courses") {
       closeDirectory();
-    } else if (action === "current-course") {
+    } else if (action === "course-level") {
+      const level = Number(option);
+      showDirectoryLevel(level);
+      get("course-directory-title").querySelector("h2").focus({ preventScroll: true });
+    } else if (action === "course-levels") {
+      const previousLevel = directoryLevel;
+      showDirectoryLevel(null);
+      courseList.querySelector(`[data-option="${previousLevel}"]`)?.focus({ preventScroll: true });
+    } else if (action === "select-part" && directory.open) {
+      pendingCourse = { level: directoryLevel, lesson: Number(button.dataset.lesson), part: Number(option) };
+      directoryUnavailable = false;
+      if (screen === "door") {
+        stagedCourse = pendingCourse;
+        courseUnavailable = false;
+        closeDirectory({ focus: false });
+        render(true);
+      } else updateCourseSelection();
+    } else if (action === "start-selected" && screen === "door" && stagedCourse) {
+      if (isPreviewCourse(stagedCourse)) {
+        courseUnavailable = true;
+        get("staged-course-notice").textContent = ui("暂未开放");
+      } else if (isSampleCourse(stagedCourse)) {
+        demoMode = false;
+        review = savedReview ? structuredClone(savedReview) : freshReview();
+        openStep(saved ?? 0);
+      }
+    } else if (action === "confirm-course" && directory.open) {
+      if (isPreviewCourse(pendingCourse)) {
+        directoryUnavailable = true;
+        get("course-unavailable").textContent = ui("暂未开放");
+        return;
+      }
+      if (!isSampleCourse(pendingCourse)) return;
       const inLesson = screen === "lesson";
       closeDirectory({ focus: inLesson, restart: inLesson });
       if (!inLesson) {
