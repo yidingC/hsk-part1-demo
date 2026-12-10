@@ -1,5 +1,8 @@
 (() => {
   const { words, examples, dialogue, lines, overview, vocabularyExercises, reviewWords, grammarBoard, grammarExercises, questions, extraQuestions, tracks, takeaway, accurateResult, voice } = window.HskPartOne;
+  const locale = window.HskLocale;
+  const { ui, meaning } = locale;
+  const learnerText = (zh, en) => locale.language === "zh" ? zh : meaning(en);
   const get = (id) => document.getElementById(id);
   const icon = window.hskIcon;
   const app = get("app");
@@ -28,7 +31,7 @@
   if (fromStudy) {
     try { localStorage.setItem("hsk-learning-mode-v1", JSON.stringify({ mode: "teacher" })); } catch { /* Optional local storage. */ }
   }
-  if (fromHsk) get("leave-classroom").textContent = "返回 HSK";
+  if (fromHsk || fromStudy) get("leave-classroom").dataset.ui = "返回 Nancy 首页";
   demoPanel.parentElement.toggleAttribute("data-mobile-demo", params.get("demo") === "1");
   const demoLocation = get("demo-location");
   const skipButton = get("skip-line");
@@ -121,18 +124,19 @@
   const readStep = () => screen === "lesson" && !!current().item?.feedback;
   const isExplain = (step = current()) => step.type === "explain" || step.type === "review-explain";
   const practiceBusy = () => practiceState === "waiting" || practiceState === "coaching";
-  const heading = (title, className = "board-heading") => `<h1 id="lesson-heading" tabindex="-1" class="${className}">${title}</h1>`;
+  const heading = (title, className = "board-heading") => `<h1 id="lesson-heading" tabindex="-1" class="${className}">${ui(title)}</h1>`;
   const quietHeading = (title) => heading(title, "only-screenreader");
-  const subEnglish = (text, tag = "p") => text ? `<${tag} class="meaning" data-english lang="en">${text}</${tag}>` : "";
+  const translation = (text, tag = "p", className = "meaning") => text
+    ? `<${tag} class="${className}" data-english lang="${locale.translationLanguage}">${meaning(text)}</${tag}>` : "";
   const btn = (action, text, style = "primary", glyph = "", extra = "") =>
-    `<button type="button" class="${style}" data-action="${action}" ${extra}>${glyph ? icon(glyph) : ""}${text}</button>`;
+    `<button type="button" class="${style}" data-action="${action}" ${extra}>${glyph ? icon(glyph) : ""}${ui(text)}</button>`;
   const pair = (...parts) => `<div class="desk-pair">${parts.join("")}</div>`;
   const picture = (slug, css = "", alt = "") => `<img alt="${alt}" class="board-picture ${css}" src="./assets/${slug}.webp">`;
   const sample = (label = "听范读", clip = "") => btn("sample", icon("audio"), "icon-button", "",
-    `aria-label="${label}" title="${label}"${clip ? ` data-sample="${clip}"` : ""}`);
-  const explanation = ({ label, en }) => `<strong lang="zh-CN">${label}</strong><span lang="en">${en}</span>`;
+    `aria-label="${ui(label)}" title="${ui(label)}"${clip ? ` data-sample="${clip}"` : ""}`);
+  const explanation = ({ label, en }) => `<strong lang="zh-CN">${label}</strong><span lang="${locale.translationLanguage}">${meaning(en)}</span>`;
   const glossTrigger = (gloss, id, label = gloss.label) => btn("gloss", gloss.text, "gloss-trigger", "",
-    `aria-label="查看讲解：${label}" title="查看讲解：${label}" aria-expanded="false" aria-controls="${id}"`);
+    `aria-label="${ui("查看讲解：{label}", { label })}" title="${ui("查看讲解：{label}", { label })}" aria-expanded="false" aria-controls="${id}"`);
   const glossNote = (gloss, id) => `<p class="board-gloss lesson-gloss" id="${id}" hidden>${explanation(gloss)}</p>`;
   const mic = `<svg class="lucide lucide-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg>`;
   const nextText = () => ({
@@ -159,7 +163,7 @@
   function updateSkipButton() {
     const waiting = practiceState === "waiting";
     skipButton.disabled = !(waiting || play);
-    skipLabel.textContent = waiting ? "跳过等待" : "跳过这句";
+    skipLabel.textContent = ui(waiting ? "跳过等待" : "跳过这句");
   }
   const timeLabel = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
   function updateDialoguePlayer() {
@@ -175,14 +179,14 @@
     dialogueToggle.hidden = !question;
     dialogueSeek.hidden = dialogueElapsed.hidden = dialogueEnd.hidden = settings.muted;
     if (question) {
-      const label = settings.muted ? "查看对话原文" : playing ? "暂停对话" : "重听对话";
+      const label = ui(settings.muted ? "查看对话原文" : playing ? "暂停对话" : "重听对话");
       if (dialogueToggle.title !== label) {
         dialogueToggle.title = label;
         dialogueToggle.setAttribute("aria-label", label);
         dialogueToggle.querySelector(".lucide-play").toggleAttribute("hidden", settings.muted || playing);
         dialogueToggle.querySelector(".lucide-pause").toggleAttribute("hidden", settings.muted || !playing);
         dialogueToggle.querySelector(".dialogue-read").hidden = !settings.muted;
-        dialogueActionLabel.textContent = settings.muted ? "看原文" : playing ? "暂停" : "听对话";
+        dialogueActionLabel.textContent = ui(settings.muted ? "看原文" : playing ? "暂停" : "听对话");
       }
     }
     const at = dialoguePreview ?? dialoguePosition;
@@ -197,7 +201,10 @@
   function caption(value) {
     lastCaption = value;
     get("subtitle").textContent = value ? `${value[2] ? value[2] + "：" : ""}${value[0]}` : "";
-    get("translation").textContent = value?.[1] || "";
+    get("translation").textContent = value?.[3]
+      ? value[3].map((line) => meaning(line[1])).join(" ")
+      : meaning(value?.[1] || "");
+    get("translation").lang = locale.translationLanguage;
     get("translation").hidden = !settings.bilingual || !value?.[1];
     app.dataset.caption = value ? "true" : "false";
   }
@@ -293,7 +300,7 @@
       stopVoice();
       if (unavailable && teacher && onDone) {
         onLine?.(lines.length - 1);
-        caption(subtitles ? [lines.map((line) => line[0]).join(" "), lines.map((line) => line[1]).join(" ")] : null);
+        caption(subtitles ? [lines.map((line) => line[0]).join(" "), lines.map((line) => line[1]).join(" "), "", lines] : null);
       } else caption(null);
       onDone?.(unavailable);
     }
@@ -363,7 +370,7 @@
     return `${quietHeading(item.zh)}${label ? `<p class="eyebrow">${label}</p>` : ""}
       <div class="read-board" data-kind="${kind}">
         ${item.image ? picture(item.image) : ""}
-        <div class="board-reading"><div class="sentence"><div><b>${text}</b>${item.py ? `<p class="roman" lang="zh-Latn">${item.py}</p>` : ""}${subEnglish(item.en)}</div></div>
+        <div class="board-reading"><div class="sentence"><div><b lang="zh-CN">${text}</b>${item.py ? `<p class="roman" lang="zh-Latn">${item.py}</p>` : ""}${translation(item.en)}</div></div>
         ${sample()}</div>
       </div>${gloss ? glossNote(gloss, "board-gloss") : ""}`;
   }
@@ -379,18 +386,17 @@
     button.setAttribute("aria-expanded", String(open));
   }
   function grammarLecture() {
-    return `<p class="chalk-formula">主语 ＋（是）＋ <mark>时间</mark> ＋ 动词 ＋ 的</p>
+    return `<p class="chalk-formula">${ui("主语")} ＋（是）＋ <mark>${ui("时间")}</mark> ＋ ${ui("动词")} ＋ 的</p>
       <div class="chalk-examples">${grammarBoard.map(({ zh, spoken, py, en, focus, cue, sample: clip }, i) =>
         `<article class="chalk-line"${i === explainLine && !explainDone ? ' aria-current="true"' : ""}>
-          <div class="chalk-copy"><p class="chalk-cue">${cue}</p><p class="roman" lang="zh-Latn">${py}</p>
-            <p class="chalk-example">${zh.replace(focus, `<mark>${focus}</mark>`)}</p>${subEnglish(en)}</div>
-          ${sample(`听范读：${spoken}`, clip)}
+          <div class="chalk-copy"><p class="chalk-cue">${ui(cue)}</p><p class="roman" lang="zh-Latn">${py}</p>
+            <p class="chalk-example" lang="zh-CN">${zh.replace(focus, `<mark>${focus}</mark>`)}</p>${translation(en)}</div>
+          ${sample(ui("听范读：{label}", { label: spoken }), clip)}
         </article>`).join("")}</div>
       <section class="chalk-summary" aria-labelledby="chalk-summary-title"${explainDone ? "" : " hidden"}>
-        <h2 id="chalk-summary-title">记住这两点</h2>
-        <p>用「是……的」强调时间、地点或方式。</p>
-        <p>肯定句、疑问句里的「是」可省略；否定句要保留「不是」。</p>
-        ${subEnglish("Use shì…de for emphasis. Shì is optional in affirmatives and questions; keep bú shì in negatives.")}
+        <h2 id="chalk-summary-title">${ui("记住这两点")}</h2>
+        <p>${ui("用「是……的」强调时间、地点或方式。")}</p>
+        <p>${ui("肯定句、疑问句里的「是」可省略；否定句要保留「不是」。")}</p>
       </section>`;
   }
   function syncGrammarLecture(follow = false) {
@@ -414,18 +420,18 @@
   }
   function vocabularyBoard(step) {
     const { word, image, alt, number } = step;
-    const label = step.type !== "review-word" ? `选词义 · ${number} / ${vocabularyExercises.length}`
-      : step.spacer ? "选词义 · 对比练习" : review.missed.includes(word.id) ? "选词义 · 再试一次" : "选词义";
+    const label = step.type !== "review-word" ? `${ui("选词义")} · ${number} / ${vocabularyExercises.length}`
+      : step.spacer ? `${ui("选词义")} · ${ui("对比练习")}` : review.missed.includes(word.id) ? `${ui("选词义")} · ${ui("再试一次")}` : ui("选词义");
     return `<p class="eyebrow">${label}</p>
       <div class="vocab-cue"><div>
         <p class="vocab-pinyin" lang="zh-Latn">${word.py}</p>${heading(word.zh, "vocab-word")}
       </div>${sample()}</div>${image ? picture(image, "vocab-picture", alt) : ""}`;
   }
   function overviewBoard() {
-    return heading("今天学什么") + `<ol class="overview-notes">${overview.map(([title, text, titleEn, textEn], i) =>
+    return heading("今天学什么") + `<ol class="overview-notes">${overview.map(([title, text, , textEn], i) =>
       `<li${i > overviewLine ? " hidden" : ""}${i === overviewLine && play ? ' data-current="true"' : ""}>
         <span class="overview-number" aria-hidden="true">0${i + 1}</span>
-        <div><strong>${title}</strong><p>${text}</p>${subEnglish(`${titleEn} · ${textEn}`)}</div>
+        <div><strong>${ui(title)}</strong><p>${learnerText(text, textEn)}</p></div>
       </li>`).join("")}</ol>`;
   }
   function practiceReport(item, point, isWord = false) {
@@ -433,7 +439,7 @@
       ? (current().type === "line" && item.gloss ? `<p class="report-body report-gloss lesson-gloss">${explanation(item.gloss)}</p>` : "")
       : correctionDetails(item, point, isWord);
     return `<section class="practice-report"${point.accurate ? " data-accurate" : ""} aria-labelledby="practice-heading">
-      <div class="report-head"><div><p>演示反馈</p><h2 id="practice-heading" tabindex="-1">${point.accurate ? "读音准确" : "Nancy 的发音提示"}</h2></div>${sample()}</div>
+      <div class="report-head"><div><p>${ui("演示反馈")}</p><h2 id="practice-heading" tabindex="-1">${ui(point.accurate ? "读音准确" : "Nancy 的发音提示")}</h2></div>${sample()}</div>
       ${body}
       <div class="report-actions">${pair(btn("record", "再读一次", "secondary", "replay"), btn("next", "继续", "primary", "arrow"))}</div>
     </section>`;
@@ -446,9 +452,9 @@
       return `<span class="pronunciation-cell"${at === point.at ? ' data-focus="true"' : ""}><ruby>${char}<rt lang="zh-Latn">${item.pinyin[at]}</rt></ruby></span>`;
     });
     const target = Array.from(item.zh).filter((char) => /\p{Script=Han}/u.test(char))[point.at];
-    return `<div class="report-body" tabindex="0" role="region" aria-label="逐字发音反馈">
+    return `<div class="report-body" tabindex="0" role="region" aria-label="${ui("逐字发音反馈")}">
       <div class="pronunciation">${tokens.join("")}</div>
-      <div class="report-tip"><strong>「${target}」 · ${point.label}</strong>${compact ? "" : `<p>${point.note}</p>${subEnglish(point.en)}`}</div>
+      <div class="report-tip"><strong>「${target}」 · ${ui(point.label)}</strong>${compact ? "" : `<p>${learnerText(point.note, point.en)}</p>`}</div>
     </div>`;
   }
   const exerciseHeading = (step, title) => `<div class="exercise-heading">${heading(title)}<span class="exercise-count">${step.number} / ${grammarExercises.length}</span></div>`;
@@ -457,12 +463,12 @@
     return exerciseHeading(step, "连词成句") +
       `<div class="order-board">
         ${picture(step.image, "order-picture", step.alt)}
-        <p class="order-target" lang="en" data-english>${step.en}</p>
-        <p class="order-target order-target-chinese">${step.zh}</p>
-        <div class="order-controls"${tray.inert ? " inert" : ""}><div class="order-line" role="group" aria-label="已选词块">
-          ${tileOrder.length ? tileOrder.map((i) => tile(i, "remove-tile")).join("") : '<span class="order-placeholder">在这里拼成一句话</span>'}
+        ${translation(step.en, "p", "order-target")}
+        <p class="order-target order-target-chinese">${ui(step.zh)}</p>
+        <div class="order-controls"${tray.inert ? " inert" : ""}><div class="order-line" role="group" aria-label="${ui("已选词块")}">
+          ${tileOrder.length ? tileOrder.map((i) => tile(i, "remove-tile")).join("") : `<span class="order-placeholder">${ui("在这里拼成一句话")}</span>`}
         </div>
-        <div class="order-bank" role="group" aria-label="待选词块"${selection !== null ? " hidden" : ""}>
+        <div class="order-bank" role="group" aria-label="${ui("待选词块")}"${selection !== null ? " hidden" : ""}>
           ${step.tiles.map((_, i) => tileOrder.includes(i) ? `<span class="grammar-tile tile-used" aria-hidden="true">${step.tiles[i]}</span>` : tile(i, "add-tile")).join("")}
         </div></div>
       </div>`;
@@ -473,10 +479,10 @@
     const sentence = step.order.map((i) => step.tiles[i]).join("");
     return `<section class="order-analysis" aria-labelledby="order-analysis-heading">
       <div class="order-analysis-head">
-        <h2 id="order-analysis-heading" tabindex="-1">作答结果</h2>
-        <span class="order-analysis-result"${correct ? " data-correct" : ""}>${correct ? icon("check") : ""}${correct ? "拼对了" : "顺序再调整一下"}</span>
+        <h2 id="order-analysis-heading" tabindex="-1">${ui("作答结果")}</h2>
+        <span class="order-analysis-result"${correct ? " data-correct" : ""}>${correct ? icon("check") : ""}${ui(correct ? "拼对了" : "顺序再调整一下")}</span>
       </div>
-      <p class="order-analysis-sentence"><span>正确语序</span><strong>${sentence}</strong></p>
+      <p class="order-analysis-sentence"><span>${ui("正确语序")}</span><strong>${sentence}</strong></p>
       ${btn(correct ? "next" : "grammar-retry", correct ? (step.number === grammarExercises.length ? "进入课文" : "下一题") : "再试一次",
         "primary", correct ? "arrow" : "replay")}
     </section>`;
@@ -489,7 +495,7 @@
       const next = step.type === "review-choice" ? (step.number === 2 ? "继续" : "下一题")
         : step.number === grammarExercises.length ? "进入课文" : "下一题";
       const answer = correct ? (step.kind === "choice" ? step.options[step.answer] : step.corrected) : "";
-      return `<p class="desk-note grammar-note" role="status"><strong>${label}</strong>${answer ? `<span>${answer}</span>` : ""}</p>` +
+      return `<p class="desk-note grammar-note" role="status"><strong>${ui(label)}</strong>${answer ? `<span>${answer}</span>` : ""}</p>` +
         btn(correct ? "next" : "grammar-retry", correct ? next : "再试一次",
           "primary", correct ? "arrow" : "replay");
     }
@@ -500,9 +506,9 @@
     const buttons = step.options.map((text, i) =>
       `<button type="button" class="answer" data-action="choose" data-option="${i}">
         <span class="answer-glyph" aria-hidden="true">${step.kind === "judge" ? icon(i === 0 ? "check" : "close") : "ABC"[i]}</span>
-        <span class="grammar-option">${step.pinyin ? `<small lang="zh-Latn">${step.pinyin[i]}</small>` : ""}<strong>${text}</strong></span>${step.kind === "choice" ? `<span class="answer-end">${icon("chevron")}</span>` : ""}
+        <span class="grammar-option">${step.pinyin ? `<small lang="zh-Latn">${step.pinyin[i]}</small>` : ""}<strong>${step.kind === "judge" ? ui(text) : text}</strong></span>${step.kind === "choice" ? `<span class="answer-end">${icon("chevron")}</span>` : ""}
       </button>`).join("");
-    return `<div class="answers grammar-answers" data-kind="${step.kind}" role="group" aria-label="作答">${buttons}</div>`;
+    return `<div class="answers grammar-answers" data-kind="${step.kind}" role="group" aria-label="${ui("作答")}">${buttons}</div>`;
   }
   const partTitles = ["课堂预告", "生词", "语法点", "课文", "下课总结", "本节复盘"];
   function lessonPart({ type, kind }) {
@@ -513,32 +519,32 @@
   }
   function progress() {
     const part = lessonPart(current());
-    get("progress").innerHTML = screen === "lesson" ? `<div class="progress-label"><span>${partTitles[part]}</span><strong>Part 1${part > 0 && part < 4 ? ` · ${part}/3` : ""}</strong></div>
+    get("progress").innerHTML = screen === "lesson" ? `<div class="progress-label"><span>${ui(partTitles[part])}</span><strong>Part 1${part > 0 && part < 4 ? ` · ${part}/3` : ""}</strong></div>
       <div class="progress-track" aria-hidden="true">${[1, 2, 3].map((n) => `<span class="${n < part ? "filled" : n === part ? "active" : ""}"></span>`).join("")}</div>` : "";
   }
   function setupDemoLocations() {
     const labels = {
-      overview: () => "课堂预告", word: (step) => `生词 · ${step.item.zh}`,
-      meaning: () => "看图选词", "vocab-choice": (step) => `选词义 · ${step.word.zh}`,
-      "grammar-intro": () => "语法导入 · 是……的", example: (step) => `语法例句 ${step.index + 1} · ${step.item.zh}`,
-      explain: () => "语法板书", "grammar-choice": (step) => `选一句 · ${step.number}/${grammarExercises.length}`,
-      "grammar-judge": (step) => `判断正误 · ${step.number}/${grammarExercises.length}`,
-      "grammar-order": (step) => `连词成句 · ${step.number}/${grammarExercises.length}`,
-      listen: () => "听课文 · 在饭店", question: (step) => `${step.track ? "听力加练" : "课文理解"} · 第 ${step.index + 1} 题`,
-      line: (step) => `逐句听读 · 第 ${step.index + 1} 句`, summary: () => "下课总结",
-      "review-word": () => "复盘 · 选词义", "review-grammar": () => "复盘 · 语法自评",
-      "review-explain": () => "复盘 · 回看语法", "review-tip": () => "复盘 · 练习过渡",
-      "review-choice": (step) => `复盘 · 巩固题 ${step.number}/2`, "review-end": () => "复盘 · 收尾",
+      overview: () => ui("课堂预告"), word: (step) => `${ui("生词")} · ${step.item.zh}`,
+      meaning: () => ui("看图选词"), "vocab-choice": (step) => `${ui("选词义")} · ${step.word.zh}`,
+      "grammar-intro": () => ui("语法导入 · 是……的"), example: (step) => `${ui("语法例句")} ${step.index + 1} · ${step.item.zh}`,
+      explain: () => ui("语法板书"), "grammar-choice": (step) => `${ui("选一句")} · ${step.number}/${grammarExercises.length}`,
+      "grammar-judge": (step) => `${ui("判断正误")} · ${step.number}/${grammarExercises.length}`,
+      "grammar-order": (step) => `${ui("连词成句")} · ${step.number}/${grammarExercises.length}`,
+      listen: () => ui("听课文 · 在饭店"), question: (step) => `${ui(step.track ? "听力加练" : "课文理解")} · ${ui("第 {n} 题", { n: step.index + 1 })}`,
+      line: (step) => `${ui("逐句听读")} · ${ui("第 {n} 句", { n: step.index + 1 })}`, summary: () => ui("下课总结"),
+      "review-word": () => `${ui("复盘")} · ${ui("选词义")}`, "review-grammar": () => `${ui("复盘")} · ${ui("语法自评")}`,
+      "review-explain": () => `${ui("复盘")} · ${ui("回看语法")}`, "review-tip": () => `${ui("复盘")} · ${ui("练习过渡")}`,
+      "review-choice": (step) => `${ui("复盘")} · ${ui("巩固题")} ${step.number}/2`, "review-end": () => `${ui("复盘")} · ${ui("收尾")}`,
     };
     const entry = document.createElement("optgroup");
-    entry.label = "入场";
-    entry.append(new Option("欢迎页", "door"), new Option("Nancy 欢迎", "welcome"), new Option("选择级别", "levels"));
-    const groups = partTitles.map((label) => Object.assign(document.createElement("optgroup"), { label }));
+    entry.label = ui("入场");
+    entry.append(new Option(ui("欢迎页"), "door"), new Option(ui("Nancy 欢迎"), "welcome"), new Option(ui("选择级别"), "levels"));
+    const groups = partTitles.map((label) => Object.assign(document.createElement("optgroup"), { label: ui(label) }));
     lessons.forEach((step, i) => groups[lessonPart(step)].append(new Option(labels[step.type](step), String(i))));
-    const done = new Option("课程已完成", "done");
+    const done = new Option(ui("课程已完成"), "done");
     done.disabled = true;
     done.hidden = true;
-    demoLocation.append(entry, ...groups, done);
+    demoLocation.replaceChildren(entry, ...groups, done);
   }
   function syncDemoLocation() {
     demoLocation.value = screen === "lesson" ? String(index) : screen;
@@ -554,12 +560,12 @@
     deep.removeAttribute("aria-label");
     deep.innerHTML = "";
     switch (screen === "lesson" ? step.type : screen) {
-      case "door": board.innerHTML = heading("欢迎来到 HSK 中文课堂") + `<p class="description">Nancy 老师</p>`; break;
+      case "door": board.innerHTML = heading("欢迎来到 HSK 中文课堂") + `<p class="description">${ui("Nancy 老师")}</p>`; break;
       case "welcome": board.innerHTML = heading("HSK 中文课堂"); break;
       case "levels": board.innerHTML = heading("选择 HSK 级别"); break;
       case "overview": board.innerHTML = overviewBoard(); break;
       case "word": board.innerHTML = readBoard(step.item, "word", `${step.index + 1} / ${words.length}`); break;
-      case "example": board.innerHTML = readBoard(step.item, "example", `例句 ${step.index + 1} / ${examples.length}`); break;
+      case "example": board.innerHTML = readBoard(step.item, "example", ui("例句 {n} / {total}", { n: step.index + 1, total: examples.length })); break;
       case "meaning": board.innerHTML = heading("图里是什么车？") + picture("chuzuche", "question-pic", "一辆黄色小汽车，车顶有标志"); break;
       case "vocab-choice":
       case "review-word": board.innerHTML = vocabularyBoard(step); break;
@@ -570,25 +576,25 @@
         deep.hidden = false;
         deep.dataset.lecture = "";
         deep.setAttribute("tabindex", "0");
-        deep.setAttribute("aria-label", "语法板书");
+        deep.setAttribute("aria-label", ui("语法板书"));
         deep.innerHTML = grammarLecture();
         break;
       case "grammar-choice":
-        board.innerHTML = exerciseHeading(step, "选一句") + `<p class="exercise-prompt">${step.zh}</p>${subEnglish(step.en)}`;
+        board.innerHTML = exerciseHeading(step, "选一句") + `<p class="exercise-prompt">${ui(step.zh)}</p>`;
         break;
       case "review-choice":
         board.innerHTML = `<div class="exercise-heading">${heading("选一句")}<span class="exercise-count">${step.number} / 2</span></div>` +
-          `<p class="exercise-prompt">${step.zh}</p>${subEnglish(step.en)}`;
+          `<p class="exercise-prompt">${ui(step.zh)}</p>`;
         break;
       case "grammar-judge":
         board.innerHTML = exerciseHeading(step, "这句话说得对吗？") +
-          `<div class="sentence"><div><b>${step.zh}</b><p class="roman" lang="zh-Latn">${step.py}</p>${subEnglish(step.en)}</div></div>`;
+          `<div class="sentence"><div><b lang="zh-CN">${step.zh}</b><p class="roman" lang="zh-Latn">${step.py}</p>${translation(step.en)}</div></div>`;
         break;
       case "grammar-order": board.innerHTML = orderBoard(step); break;
       case "listen": board.innerHTML = heading("在饭店") +
         btn("reader-open", "课文原文", "reader-entry", "mark", 'id="reader-entry" aria-expanded="false" aria-controls="deep-board"') +
         picture("dialogue", "question-pic"); break;
-      case "question": board.innerHTML = (step.track ? '<p class="eyebrow">听课文，做选择</p>' : "") + heading(step.zh) +
+      case "question": board.innerHTML = (step.track ? `<p class="eyebrow">${ui("听课文，做选择")}</p>` : "") + heading(step.zh) +
         (step.image ? picture(step.image, "listening-picture") : ""); break;
       case "line": board.innerHTML = readBoard(step.item, "line", `${step.who} · ${step.index + 1} / ${dialogue.length}`); break;
       case "summary": board.innerHTML = revealed ? readBoard(takeaway, "example") : quietHeading("下课总结"); break;
@@ -603,7 +609,7 @@
       case "review-end":
       case "done":
         board.innerHTML = heading(screen === "done" ? "Part 1 已完成" : "本节复盘结束") +
-          (review.needsGrammar ? `<p class="description">待巩固：「是……的」</p>` : "");
+          (review.needsGrammar ? `<p class="description">${ui("待巩固：「是……的」")}</p>` : "");
         break;
     }
     applyLanguage();
@@ -612,17 +618,21 @@
     const step = current();
     tray.toggleAttribute("data-tall", !!(screen === "lesson" && (step.options || (step.kind && selection !== null) || step.type === "review-grammar")) || screen === "levels" || practiceState === "report");
     tray.toggleAttribute("data-report", practiceState === "report");
-    if (screen === "door") desk.innerHTML = btn(resumeOnEntry && saved !== null ? "resume" : fromHsk ? "start" : "welcome",
-      resumeOnEntry && saved !== null ? "继续上次" : "进入教室", "primary", "arrow") +
-      (fromHsk ? `<a class="secondary hsk-return" href="../index.html#continue">返回 HSK</a>` : "");
+    if (screen === "door") {
+      const integratedEntry = fromHsk || fromStudy;
+      const hasProgress = resumeOnEntry && saved !== null;
+      desk.innerHTML = btn(hasProgress ? "resume" : integratedEntry ? "courses" : "welcome",
+        hasProgress ? "继续上次" : integratedEntry ? "选择课程" : "进入教室", "primary", "arrow") +
+        (hasProgress ? btn("courses", "选择课程", "course-link") : "");
+    }
     else if (screen === "done") desk.innerHTML = btn("start", "再学一遍", "primary", "replay");
     else if (screen === "welcome") desk.innerHTML = btn("levels", "选择级别", "primary", "arrow");
     else if (screen === "levels") {
       desk.innerHTML = `<div class="level-drawer">
-        <div class="level-grid" role="group" aria-label="暂未开放的 HSK 级别">
+        <div class="level-grid" role="group" aria-label="${ui("暂未开放的 HSK 级别")}">
           ${Array.from({ length: 6 }, (_, i) => btn("level", `HSK ${i + 1}`, "level-option", "", "disabled")).join("")}
         </div>
-        <p class="level-status">分级课程暂未开放</p>
+        <p class="level-status">${ui("分级课程暂未开放")}</p>
         ${saved === null
           ? btn("start", "体验 HSK · Part 1", "primary", "arrow")
           : `${btn("resume", "继续上次", "primary", "arrow")}${btn("start", "从本节开头开始", "secondary")}`}
@@ -630,16 +640,16 @@
     } else if (readStep()) {
       if (practiceState === "report") desk.innerHTML = practiceReport(step.item, practicePoint, step.type === "word");
       else if (practiceBusy()) desk.innerHTML = "";
-      else desk.innerHTML = pair(btn("record", `${mic} 跟读（演示）`, "secondary"), btn("next", nextText(), "primary", "arrow"));
+      else desk.innerHTML = pair(btn("record", `${mic}<span>${ui("跟读（演示）")}</span>`, "secondary"), btn("next", nextText(), "primary", "arrow"));
     } else if (step.kind) {
       desk.innerHTML = grammarDesk(step);
     } else if (step.type === "review-grammar") {
       const statuses = ["没懂", "懂了但不熟", "会用了"];
       desk.innerHTML = reviewHelp
-        ? `<p class="desk-note" role="status">要再看一次 Nancy 怎么讲吗？</p>` +
+        ? `<p class="desk-note" role="status">${ui("要再看一次 Nancy 怎么讲吗？")}</p>` +
           pair(btn("review-defer", "先记为待巩固", "secondary"), btn("review-watch", "回看讲解", "primary", "replay"))
-        : `<div class="answers review-ratings" role="group" aria-label="语法自评">${statuses.map((status, i) =>
-          btn("review-rate", `<strong>${status}</strong><span class="answer-end">${icon("chevron")}</span>`, "answer", "", `data-option="${i}"`)).join("")}</div>`;
+        : `<div class="answers review-ratings" role="group" aria-label="${ui("语法自评")}">${statuses.map((status, i) =>
+          btn("review-rate", `<strong>${ui(status)}</strong><span class="answer-end">${icon("chevron")}</span>`, "answer", "", `data-option="${i}"`)).join("")}</div>`;
     } else if (isExplain(step)) {
       desk.innerHTML = pair(btn("replay", "再讲一遍", "secondary", "replay"),
         step.type === "review-explain" ? btn("review-return", "返回复盘", "primary", "arrow")
@@ -649,19 +659,19 @@
     } else if (returnQuestion) {
       desk.innerHTML = btn("next-question", "返回题目", "primary", "arrow");
     } else if (step.options && selection === null) {
-      const optionLanguage = step.word ? ' lang="en"' : "";
-      desk.innerHTML = `<div class="answers${step.pinyin ? " listening-answers" : ""}" role="group" aria-label="作答">${step.options.map((text, i) =>
+      const optionLanguage = step.word ? ` lang="${locale.translationLanguage}"` : "";
+      desk.innerHTML = `<div class="answers${step.pinyin ? " listening-answers" : ""}" role="group" aria-label="${ui("作答")}">${step.options.map((text, i) =>
         `<button type="button" class="answer" data-action="choose" data-option="${i}"><span class="answer-glyph" aria-hidden="true">${"ABCD"[i]}</span>
         ${step.pinyin ? `<span class="grammar-option"><small lang="zh-Latn">${step.pinyin[i]}</small><strong>${text}</strong></span>` :
-          `<strong${optionLanguage}>${text}</strong><span class="answer-end">${icon("chevron")}</span>`}</button>`).join("")}</div>`;
+          `<strong${optionLanguage}>${step.word ? meaning(text) : text}</strong><span class="answer-end">${icon("chevron")}</span>`}</button>`).join("")}</div>`;
     } else if (step.options) {
       const correct = selection === step.answer;
       const reviewWord = step.type === "review-word";
       const feedback = step.word
-        ? (correct || step.spacer ? `${correct ? "答对了。" : "正确词义："}${step.word.zh}：<strong lang="en">${step.options[step.answer]}</strong>`
-          : reviewWord ? voice[`review-word-retry-${step.word.id}`][0][0] : "再想一想，也可以听一遍这个词。")
-        : step.track ? (correct ? step.tip[0] : step.hint[0])
-          : (correct ? `对，${step.options[selection]}。` : step.type === "question" ? "留意是谁坐出租车、谁和朋友一起开车。" : "看看车顶的灯，再想一想。");
+        ? (correct || step.spacer ? `${ui(correct ? "答对了。" : "正确词义：")}${step.word.zh} · <strong lang="${locale.translationLanguage}">${meaning(step.options[step.answer])}</strong>`
+          : reviewWord ? learnerText(...voice[`review-word-retry-${step.word.id}`][0]) : ui("再想一想，也可以听一遍这个词。"))
+        : step.track ? learnerText(...(correct ? step.tip : step.hint))
+          : (correct ? ui("对，{answer}。", { answer: step.options[selection] }) : ui(step.type === "question" ? "留意是谁坐出租车、谁和朋友一起开车。" : "看看车顶的灯，再想一想。"));
       desk.innerHTML = `<p class="desk-note" role="status">${feedback}</p>` +
         (reviewWord ? btn("review-next-word", "继续", "primary", "arrow") :
           btn(correct ? "next" : "retry", correct ? nextText() : "再选一次", "primary", correct ? "arrow" : "replay"));
@@ -686,7 +696,7 @@
   function settingsView() {
     const mute = get("sound");
     mute.innerHTML = icon(settings.muted ? "mute" : "audio");
-    mute.title = settings.muted ? "开启声音" : "静音";
+    mute.title = ui(settings.muted ? "开启声音" : "静音");
     mute.setAttribute("aria-label", mute.title);
     mute.setAttribute("aria-pressed", String(settings.muted));
     get("slow").setAttribute("aria-pressed", String(settings.slow));
@@ -699,7 +709,7 @@
   function updateAudioButtons() {
     app.querySelectorAll("[data-action=sample]").forEach((button) => {
       button.disabled = settings.muted || practiceBusy() || (!!button.dataset.sample && !!play);
-      if (settings.muted) button.title = "开启声音后可播放";
+      if (settings.muted) button.title = ui("开启声音后可播放");
       else button.title = button.getAttribute("aria-label") || button.textContent;
     });
   }
@@ -724,7 +734,7 @@
           return `<li>
             <button type="button" class="course-row" data-action="current-course" aria-current="true">
               <img src="./assets/dialogue.webp" width="48" height="36" alt="">
-              <span class="course-copy"><strong>Part 1</strong><small>课文：在饭店</small></span>
+              <span class="course-copy"><strong>Part 1</strong><small>${ui("课文：在饭店")}</small></span>
               <span id="current-course-action" class="course-status"></span>
             </button>
           </li>`;
@@ -732,12 +742,12 @@
         return `<li>
           <button type="button" class="course-row" disabled>
             <span class="course-copy">Part ${partIndex + 1}</span>
-            <span class="course-unavailable">暂未开放</span>
+            <span class="course-unavailable">${ui("暂未开放")}</span>
           </button>
         </li>`;
       }).join("");
       return `<details class="course-lesson" name="hsk-1-lessons"${isCurrentLesson ? " open" : ""}>
-        <summary><span>第 ${lessonIndex + 1} 课</span><span data-icon="chevron" aria-hidden="true"></span></summary>
+        <summary><span>${ui("第 {n} 课", { n: lessonIndex + 1 })}</span><span data-icon="chevron" aria-hidden="true"></span></summary>
         <ul class="course-parts">${parts}</ul>
       </details>`;
     }).join("");
@@ -758,7 +768,7 @@
       if (retryNarration) directory.dataset.restartNarration = "";
       else if (tray.inert) unlock();
     }
-    get("current-course-action").textContent = screen === "lesson" ? "继续本课" : saved === null ? "开始学习" : "继续上次";
+    get("current-course-action").textContent = ui(screen === "lesson" ? "继续本课" : saved === null ? "开始学习" : "继续上次");
     courseList.firstElementChild.open = true;
     directory.show();
     courseList.scrollTop = 0;
@@ -781,7 +791,8 @@
     const sideboard = sideExercise(step) || step.item?.image || ["overview", "word", "meaning", "vocab-choice", "review-word", "listen"].includes(step.type);
     app.toggleAttribute("data-sideboard", screen === "lesson" && !!sideboard);
     app.querySelector("[data-action=exit]").hidden = screen !== "lesson";
-    courseTrigger.hidden = !(screen === "lesson" || screen === "done" || (screen === "door" && saved !== null));
+    get("app-home").hidden = screen !== "door";
+    courseTrigger.hidden = !(screen === "lesson" || screen === "done" || (screen === "door" && (saved !== null || fromHsk || fromStudy)));
     app.querySelector(".topbar .brand").hidden = !courseTrigger.hidden;
     get("settings-playback").hidden = screen === "door";
     progress();
@@ -930,8 +941,8 @@
     board.innerHTML = heading(current().track ? "听力原文" : "在饭店");
     deep.hidden = false;
     deep.setAttribute("data-transcript", "");
-    deep.innerHTML = `<div class="transcript" role="region" aria-label="对话原文">${timelines[trackId()].rows.map(([who, zh, en]) =>
-      `<p><small>${who}</small>${zh}${subEnglish(en, "span")}</p>`).join("")}</div>`;
+    deep.innerHTML = `<div class="transcript" role="region" aria-label="${ui("对话原文")}">${timelines[trackId()].rows.map(([who, zh, en]) =>
+      `<p><small lang="zh-CN">${who}</small><span lang="zh-CN">${zh}</span>${translation(en, "span")}</p>`).join("")}</div>`;
     applyLanguage();
   }
   function hear(startAt = 0) {
@@ -953,31 +964,35 @@
     reader = { lessonPosition: dialoguePosition, mode: "", line: -1, active: false, error };
     dialoguePosition = 0;
     dialoguePreview = null;
+    renderReader();
+    setTray(false, false);
+    settingsView();
+    get("reader-heading").focus({ preventScroll: true });
+  }
+  function renderReader() {
     get("board-copy").innerHTML = heading("在饭店");
     deep.hidden = false;
     deep.setAttribute("data-transcript", "");
     deep.setAttribute("data-reader", "");
     deep.innerHTML = `<section class="reader" aria-labelledby="reader-heading">
-      <div class="reader-head"><h2 id="reader-heading" tabindex="-1">课文原文</h2>
+      <div class="reader-head"><h2 id="reader-heading" tabindex="-1">${ui("课文原文")}</h2>
         ${btn("reader-close", "收起", "reader-tool", "close")}</div>
-      <div class="reader-tools" role="group" aria-label="原文工具">
+      <div class="reader-tools" role="group" aria-label="${ui("原文工具")}">
         ${btn("reader-play", "听全文", "reader-tool reader-play", "play", 'id="reader-play"')}
         ${btn("reader-pinyin", "拼音", "reader-tool", "", 'aria-pressed="false" aria-controls="reader-lines"')}
         ${btn("reader-translation", "翻译", "reader-tool", "", 'aria-pressed="false" aria-controls="reader-lines"')}
       </div>
       <p class="reader-status" id="reader-status" role="status" hidden></p>
-      <ol class="reader-lines" id="reader-lines" aria-label="课文句子">${lines.map(({ who, item }, i) => `
+      <ol class="reader-lines" id="reader-lines" aria-label="${ui("课文句子")}">${lines.map(({ who, item }, i) => `
         <li class="reader-line">
-          ${btn("reader-line", `<span class="reader-line-copy"><small>${who}</small><strong>${item.zh}</strong></span>
+          ${btn("reader-line", `<span class="reader-line-copy" lang="zh-CN"><small>${who}</small><strong>${item.zh}</strong></span>
             <span class="reader-line-icon" aria-hidden="true">${icon("audio")}</span>`,
             "reader-line-button", "", `data-option="${i}"`)}
           <p class="reader-aid" data-reader-pinyin lang="zh-Latn" hidden>${item.py}</p>
-          <p class="reader-aid" data-reader-translation lang="en" hidden>${item.en}</p>
+          <p class="reader-aid" data-reader-translation lang="${locale.translationLanguage}" hidden>${meaning(item.en)}</p>
         </li>`).join("")}</ol>
     </section>`;
-    setTray(false, false);
-    settingsView();
-    get("reader-heading").focus({ preventScroll: true });
+    updateReaderControls();
   }
   function closeReader() {
     if (!reader) return;
@@ -991,11 +1006,11 @@
     get("reader-entry").focus({ preventScroll: true });
   }
   function updateReaderControls() {
-    get("reader-play").innerHTML = reader.active && reader.mode === "all" ? `${icon("pause")}暂停` :
-      `${icon("play")}${reader.mode === "all" ? "继续播放" : "听全文"}`;
+    get("reader-play").innerHTML = reader.active && reader.mode === "all" ? `${icon("pause")}${ui("暂停")}` :
+      `${icon("play")}${ui(reader.mode === "all" ? "继续播放" : "听全文")}`;
     get("reader-play").disabled = settings.muted;
     const status = get("reader-status");
-    status.textContent = settings.muted ? "已静音" : reader.error;
+    status.textContent = ui(settings.muted ? "已静音" : reader.error);
     status.hidden = !status.textContent;
     deep.querySelectorAll("[data-action=reader-line]").forEach((button, i) => {
       const playing = reader.active && reader.line === i;
@@ -1003,7 +1018,7 @@
       button.disabled = settings.muted;
       button.closest("li").toggleAttribute("data-playing", playing);
       button.querySelector(".reader-line-icon").innerHTML = icon(pauseLine ? "pause" : "audio");
-      button.title = pauseLine ? "暂停这句" : "听这句";
+      button.title = ui(pauseLine ? "暂停这句" : "听这句");
       if (playing) button.setAttribute("aria-current", "true");
       else button.removeAttribute("aria-current");
     });
@@ -1101,6 +1116,44 @@
     (app.querySelector(`[data-action="${nextTarget}"][data-option="${i}"]`) || app.querySelector('[data-action="add-tile"]'))?.focus({ preventScroll: true });
   }
 
+  function localizeStaticUI() {
+    document.documentElement.lang = locale.language === "zh" ? "zh-CN" : locale.language;
+    document.querySelectorAll("[data-ui]").forEach((el) => { el.textContent = ui(el.dataset.ui); });
+    for (const attribute of ["aria-label", "title"]) {
+      document.querySelectorAll(`[data-ui-${attribute}]`).forEach((el) => {
+        el.setAttribute(attribute, ui(el.getAttribute(`data-ui-${attribute}`)));
+      });
+    }
+    get("classroom-language").value = locale.language;
+  }
+  get("classroom-language").addEventListener("change", (event) => {
+    locale.setLanguage(event.target.value);
+    const expandedLesson = [...courseList.children].findIndex((el) => el.open);
+    const courseScroll = courseList.scrollTop;
+    const boardScroll = deep.scrollTop;
+    const openGloss = app.querySelector('[data-action="gloss"][aria-expanded="true"]')?.getAttribute("aria-controls");
+    localizeStaticUI();
+    setupDemoLocations();
+    renderDirectory();
+    courseList.firstElementChild.open = false;
+    if (expandedLesson !== -1) courseList.children[expandedLesson].open = true;
+    courseList.scrollTop = courseScroll;
+    get("current-course-action").textContent = ui(screen === "lesson" ? "继续本课" : saved === null ? "开始学习" : "继续上次");
+    if (reader) {
+      progress();
+      syncDemoLocation();
+      renderReader();
+      settingsView();
+    } else {
+      render();
+      if (returnQuestion) dialogueText();
+    }
+    if (openGloss) setGlossOpen(true, app.querySelector(`[aria-controls="${openGloss}"]`));
+    deep.scrollTop = boardScroll;
+    updateSkipButton();
+    updateDialoguePlayer();
+  });
+  localizeStaticUI();
   renderDirectory();
   app.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
   demoPanel.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
@@ -1347,11 +1400,7 @@
       if (screen === "lesson" && (["overview", "summary"].includes(current().type) || isExplain()) && tray.inert) narrate();
       return;
     }
-    if (fromHsk) {
-      location.href = "../index.html#continue";
-      return;
-    }
-    screen = "levels";
+    screen = fromHsk || fromStudy ? "door" : "levels";
     caption(null);
     render(true);
     setTray(true);

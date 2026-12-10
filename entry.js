@@ -10,7 +10,7 @@
   const resetButton = document.querySelector("#reset-progress");
   const strings = {
     zh: {
-      tool: "演示辅助工具", language: "界面语言", reset: "重置进度", resetConfirm: "清空问卷答案和已选学法，从第一题重新开始？",
+      tool: "演示辅助工具", language: "界面语言", reset: "重置进度", refresh: "刷新演示", refreshHint: "清除演示学习进度，从问卷第一题重新开始", resetConfirm: "清空问卷答案和已选学法，从第一题重新开始？",
       hsk: "HSK 中文学习", ageNote: "只用于这次推荐，不会保存。", step: (i) => `第 ${i} 题 / 共 4 题`,
       questions: [
         ["你这次想做什么？", ["准备 HSK 考试", "因为兴趣想学中文", "先看看"], ["为考试积累词汇、语法和听读能力", "想听懂更多，也想用中文聊几句", "先了解一下，暂时没有固定目标"]],
@@ -26,14 +26,14 @@
       newReason: "刚开始学，可以跟 Nancy 从听和跟读开始，不用自己找起点。",
       examReason: "你已经有一些基础，可以直接练需要巩固的生词、语法和课文。",
       interestReason: "你已经会一些中文，可以按兴趣挑一个小节开始，也能随时回来重听。",
-      selected: "已选学法", change: "更换学法", retake: "重新推荐",
       back: "返回", sample: "播放示范", pause: "暂停示范", playFailed: "播放失败，请重试。",
       resultTitle: (mode) => `试试${mode === "teacher" ? "跟 Nancy 学" : "自己学"}`,
-      modeTeacher: "跟 Nancy 学", modeSelf: "自己学", selectedMode: (mode) => `你选择了：${mode}`,
+      modeTeacher: "跟 Nancy 学", modeSelf: "自己学",
+      startTeacher: "跟 Nancy 开始学习", startSelf: "开始自学",
       teacherPreview: "Nancy 的课堂预览：黑板上是「出租车」和配图。",
     },
     en: {
-      tool: "Preview controls", language: "Language", reset: "Reset progress", resetConfirm: "Clear your questionnaire answers and selected learning style, and start again?",
+      tool: "Preview controls", language: "Language", reset: "Reset progress", refresh: "Restart demo", refreshHint: "Clear demo learning progress and restart from the first question", resetConfirm: "Clear your questionnaire answers and selected learning style, and start again?",
       hsk: "HSK Chinese", ageNote: "Used only for this recommendation. Not saved.", step: (i) => `Question ${i} of 4`,
       questions: [
         ["What brings you here today?", ["Prepare for an HSK exam", "Learn Chinese for fun", "Just looking around"], ["Build vocabulary, grammar, and listening skills for the exam", "Understand more and chat in Chinese", "Explore first; no fixed goal yet"]],
@@ -49,15 +49,15 @@
       newReason: "Since you’re just starting, Nancy can guide you through listening and speaking without making you find a starting point.",
       examReason: "With some Chinese already, you can focus directly on the vocabulary, grammar, and dialogue you want to strengthen.",
       interestReason: "You already know some Chinese, so you can explore a topic that interests you and replay it whenever you like.",
-      selected: "Learning style selected", change: "Change learning style", retake: "Start recommendation again",
       back: "Back", sample: "Play sample", pause: "Pause sample", playFailed: "Could not play audio. Please try again.",
       resultTitle: (mode) => mode === "teacher" ? "Try learning with Nancy" : "Try self-study",
-      modeTeacher: "Learn with Nancy", modeSelf: "Self-study", selectedMode: (mode) => `Selected: ${mode}`,
+      modeTeacher: "Learn with Nancy", modeSelf: "Self-study",
+      startTeacher: "Start learning with Nancy", startSelf: "Start self-study",
       modeTeacherShort: "Teacher-guided", modeSelfShort: "Self-paced",
       teacherPreview: "Nancy’s classroom preview: the Chinese word for taxi and a picture on the board.",
     },
     id: {
-      tool: "Kontrol pratinjau", language: "Bahasa", reset: "Atur ulang progres", resetConfirm: "Hapus jawaban dan pilihan cara belajarmu, lalu mulai dari pertanyaan pertama?",
+      tool: "Kontrol pratinjau", language: "Bahasa", reset: "Atur ulang progres", refresh: "Mulai ulang demo", refreshHint: "Hapus progres belajar demo dan mulai dari pertanyaan pertama", resetConfirm: "Hapus jawaban dan pilihan cara belajarmu, lalu mulai dari pertanyaan pertama?",
       hsk: "Belajar bahasa Mandarin HSK", ageNote: "Hanya digunakan untuk rekomendasi ini dan tidak disimpan.", step: (i) => `Pertanyaan ${i} dari 4`,
       questions: [
         ["Apa tujuanmu belajar kali ini?", ["Persiapan ujian HSK", "Belajar karena tertarik", "Lihat-lihat dulu"], ["Menambah kosakata, tata bahasa, dan kemampuan menyimak untuk ujian", "Lebih memahami bahasa Mandarin dan mencoba bercakap-cakap", "Melihat-lihat dulu tanpa tujuan khusus"]],
@@ -73,15 +73,15 @@
       newReason: "Karena kamu baru mulai, Nancy bisa membimbingmu menyimak dan berbicara tanpa perlu mencari titik awal sendiri.",
       examReason: "Karena kamu sudah punya dasar, kamu bisa langsung berlatih kosakata, tata bahasa, dan dialog yang ingin diperkuat.",
       interestReason: "Kamu sudah tahu beberapa hal dalam bahasa Mandarin. Jelajahi topik yang menarik dan dengarkan ulang kapan saja.",
-      selected: "Cara belajar dipilih", change: "Ganti cara belajar", retake: "Ulangi rekomendasi",
       back: "Kembali", sample: "Putar contoh", pause: "Jeda contoh", playFailed: "Audio tidak dapat diputar. Silakan coba lagi.",
       resultTitle: (mode) => mode === "teacher" ? "Coba belajar bersama Nancy" : "Coba belajar mandiri",
-      modeTeacher: "Belajar bersama Nancy", modeSelf: "Belajar mandiri", selectedMode: (mode) => `Pilihan: ${mode}`,
+      modeTeacher: "Belajar bersama Nancy", modeSelf: "Belajar mandiri",
+      startTeacher: "Mulai belajar bersama Nancy", startSelf: "Mulai belajar mandiri",
       modeTeacherShort: "Dengan guru", modeSelfShort: "Mandiri",
       teacherPreview: "Pratinjau kelas Nancy: kosakata Mandarin untuk taksi dan gambarnya di papan tulis.",
     },
   };
-  let language = "zh";
+  let language = window.HskLocale.language;
   const text = () => strings[language];
   const sections = { words: "生词", grammar: "语法", dialogue: "课文" };
   const steps = [
@@ -124,7 +124,6 @@
     if (goal === "exam") return ["self", text().examReason];
     return ["self", text().interestReason];
   }
-  const modeLabel = (mode) => mode === "teacher" ? text().modeTeacher : text().modeSelf;
   const btn = (label, action, cls = "quiet", value = "", extra = "") =>
     `<button type="button" class="${cls}" data-action="${action}" data-value="${value}" ${extra}>${label}</button>`;
   const link = (label, href, cls = "cta") => `<a class="${cls}" href="${href}">${label}</a>`;
@@ -137,10 +136,10 @@
     `<span class="card-icon" data-tint="${tint}" aria-hidden="true">${glyph}</span>
     <span class="card-copy"><strong>${label}</strong>${desc ? `<small>${desc}</small>` : ""}</span>
     <span class="card-end" aria-hidden="true">${trailing}</span>`;
-  const hub = () => bar("HSK", hasCompletedQuestionnaire() ? "#result" : "#q/0") + `<section class="content" data-screen="done">
-    <span class="tag">${icon("check")} ${text().selected}</span>${lead(text().selectedMode(modeLabel(saved.mode)))}
-    <div class="actions">${btn(text().change, "mode", "cta", saved.mode === "teacher" ? "self" : "teacher")}
-    ${btn(text().retake, "retake")}</div></section>`;
+  function enterLearning(mode) {
+    if (mode === "teacher") location.href = "./part1/index.html?from=hsk&resume=1";
+    else location.hash = "#study";
+  }
   const question = (i) => {
     const step = steps[i];
     const [title, labels, descriptions] = text().questions[i];
@@ -173,10 +172,10 @@
     const [mode, reason] = recommend();
     const alt = mode === "teacher" ? "self" : "teacher";
     const isTeacher = mode === "teacher";
-    return bar("HSK", "#q/3") + `<section class="content${isTeacher ? " teacher-result" : ""}" data-screen="result">
+    return bar("HSK", "#q/3") + `<section class="content learning-result${isTeacher ? " teacher-result" : ""}" data-screen="result">
       <span class="tag">${text().recommended}</span>${lead(text().resultTitle(mode), reason)}
       ${isTeacher ? teacherPreview() : '<img class="cover" src="./part1/assets/dialogue.webp" alt="">'}
-      </section>` + footer(btn(modeLabel(mode), "mode", "cta main", mode) +
+      </section>` + footer(btn(isTeacher ? text().startTeacher : text().startSelf, "mode", "cta main", mode) +
         btn(alt === "self" ? text().modeSelf : text().modeTeacher, "mode", "quiet", alt));
   };
   const row = (zh, py, en, play, image = "") =>
@@ -213,7 +212,7 @@
       body = `<img class="cover" src="./part1/assets/dialogue.webp" alt="饭店对话场景"><div class="choices">${Object.entries(sections).map(([key, title]) =>
         link(`${title}${icon("chevron")}`, `#study/${key}`, "choice")).join("")}</div>`;
     }
-    const teacherLink = fromNancy ? link("切回 Nancy 课堂", "./part1/index.html?from=study", "quiet") : "";
+    const teacherLink = link(fromNancy ? "切回 Nancy 课堂" : "跟 Nancy 学", "./part1/index.html?from=study", "quiet");
     return bar("HSK · 自学", section ? "#study" : fromNancy ? "./part1/index.html?from=study" : "#q/0") +
       `<section class="content" data-screen="study">${lead(section ? sections[section] : "Part 1 · 饭店对话")}${section ? tabs : ""}${body}${teacherLink}</section>`;
   }
@@ -242,7 +241,10 @@
       const section = Object.hasOwn(sections, arg) ? arg : undefined;
       html = study(section);
     }
-    else if (view === "continue" && validMode(saved?.mode)) html = hub();
+    else if (view === "continue" && validMode(saved?.mode)) {
+      enterLearning(saved.mode);
+      return;
+    }
     else { location.replace("#q/0"); return; }
     app.innerHTML = html;
     document.documentElement.lang = language === "zh" ? "zh-CN" : language;
@@ -276,14 +278,9 @@
     const button = event.target.closest("button[data-action]");
     if (!button || button.disabled) return;
     const { action, value } = button.dataset;
-    if (action === "retake") {
-      clearAnswers();
-      go("#q/0");
-    }
     if (action === "mode" && validMode(value)) {
       save(value);
-      if (location.hash === "#continue") route();
-      else go("#continue");
+      enterLearning(value);
     }
     if (action === "answer") {
       const i = Number(location.hash.split("/")[1]);
@@ -336,6 +333,9 @@
     tools.setAttribute("aria-label", text().tool);
     languageSelect.previousElementSibling.textContent = text().language;
     resetButton.innerHTML = `${icon("replay")}<span>${text().reset}</span>`;
+    const refreshButton = tools.querySelector("[data-refresh-demo]");
+    refreshButton.innerHTML = `${icon("replay")}<span>${text().refresh}</span>`;
+    refreshButton.title = text().refreshHint;
   }
   try {
     const storedLanguage = localStorage.getItem("hsk-preview-language");

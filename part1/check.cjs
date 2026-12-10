@@ -41,7 +41,7 @@ async function run() {
   const errors = [];
   try {
     for (const colorScheme of ["light", "dark"]) {
-      const phone = await browser.newPage({
+      const phone = await browser.newPage({ locale: "zh-CN",
         viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
         deviceScaleFactor: 3, colorScheme, reducedMotion: "reduce", offline: true,
       });
@@ -59,7 +59,7 @@ async function run() {
       assert.ok(await phone.locator("#demo-panel").isVisible());
       await phone.close();
     }
-    const demoPage = await browser.newPage({ viewport: { width: 1200, height: 850 }, offline: true, reducedMotion: "reduce" });
+    const demoPage = await browser.newPage({ locale: "zh-CN", viewport: { width: 1200, height: 850 }, offline: true, reducedMotion: "reduce" });
     await demoPage.addInitScript(() => {
       const key = "ai-chinese-hsk-part1-01";
       if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 3, index: 1, muted: true }));
@@ -134,7 +134,7 @@ async function run() {
     await demoPage.close();
 
     for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
-      const page = await browser.newPage({ viewport, offline: true, reducedMotion: "reduce" });
+      const page = await browser.newPage({ locale: "zh-CN", viewport, offline: true, reducedMotion: "reduce" });
       await page.addInitScript(() => {
         const key = "ai-chinese-hsk-part1-01";
         if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 4, index: 1, muted: true }));
@@ -266,7 +266,7 @@ async function run() {
     assert.ok(await motionPage.locator("#speech").evaluate((el) => el.paused));
     await motionContext.close();
 
-    const fallbackPage = await browser.newPage({ reducedMotion: "no-preference", offline: true });
+    const fallbackPage = await browser.newPage({ locale: "zh-CN", reducedMotion: "no-preference", offline: true });
     await fallbackPage.addInitScript(() => {
       const play = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function () {
@@ -281,7 +281,7 @@ async function run() {
     });
     await fallbackPage.close();
 
-    const blankVideoPage = await browser.newPage({
+    const blankVideoPage = await browser.newPage({ locale: "zh-CN",
       reducedMotion: "no-preference", offline: true, viewport: { width: 390, height: 844 }
     });
     await blankVideoPage.goto(url);

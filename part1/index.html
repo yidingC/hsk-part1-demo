@@ -9,53 +9,61 @@
   <link rel="stylesheet" href="./part1.css">
   <script defer src="../icons.js"></script>
   <script defer src="./content.js"></script>
+  <script defer src="./locale.js"></script>
   <script defer src="./classroom.js"></script>
+  <script defer src="../demo-tools.js"></script>
 </head>
 <body>
   <div class="preview-workspace">
     <aside class="demo-panel" id="demo-panel" aria-labelledby="demo-heading">
-      <h2 id="demo-heading"><span class="demo-wide-label">演示控制</span><span class="demo-compact-label">演示</span></h2>
-      <select id="demo-location" aria-label="跳转课堂环节"></select>
+      <h2 id="demo-heading"><span class="demo-wide-label" data-ui="演示控制">演示控制</span><span class="demo-compact-label" data-ui="演示">演示</span></h2>
+      <label class="demo-language-label" for="classroom-language" data-ui="界面语言">界面语言</label>
+      <select id="classroom-language" aria-label="界面语言" data-ui-aria-label="界面语言"><option value="zh">中文</option><option value="en">English</option><option value="id">Bahasa Indonesia</option></select>
+      <select id="demo-location" aria-label="跳转课堂环节" data-ui-aria-label="跳转课堂环节"></select>
       <button id="skip-line" class="demo-skip" type="button" disabled>
-        <span id="skip-label">跳过这句</span><span data-icon="chevron" aria-hidden="true"></span>
+        <span id="skip-label" data-ui="跳过这句">跳过这句</span><span data-icon="chevron" aria-hidden="true"></span>
+      </button>
+      <button data-refresh-demo class="demo-skip demo-refresh" type="button" aria-label="刷新演示" data-ui-aria-label="刷新演示" title="清除演示学习进度，从问卷第一题重新开始" data-ui-title="清除演示学习进度，从问卷第一题重新开始">
+        <span data-icon="replay" aria-hidden="true"></span><span data-ui="刷新演示">刷新演示</span>
       </button>
     </aside>
   <main id="app" class="app part1" data-screen="door">
     <div class="classroom-wall" aria-hidden="true"></div>
     <header class="topbar">
-      <button type="button" class="icon-button" data-action="exit" data-icon="close" aria-label="退出课程" title="退出课程" hidden></button>
-      <div class="brand"><span class="brand-mark" data-icon="mark"></span><strong>HSK</strong><span>中文课堂</span></div>
-      <button type="button" class="course-trigger" id="course-trigger" data-action="courses" aria-label="换课程：第 1 课 · Part 1" aria-haspopup="dialog" aria-controls="course-directory" aria-expanded="false" hidden>
-        <span>第 1 课 · Part 1</span><span data-icon="chevron" aria-hidden="true"></span>
+      <button id="app-home" type="button" class="icon-button" data-icon="close" aria-label="返回 App 首页" data-ui-aria-label="返回 App 首页" title="返回 App 首页（演示占位）" data-ui-title="返回 App 首页（演示占位）"></button>
+      <button type="button" class="icon-button" data-action="exit" data-icon="close" aria-label="退出课程" data-ui-aria-label="退出课程" title="退出课程" data-ui-title="退出课程" hidden></button>
+      <div class="brand"><span class="brand-mark" data-icon="mark"></span><strong>HSK</strong><span data-ui="中文课堂">中文课堂</span></div>
+      <button type="button" class="course-trigger" id="course-trigger" data-action="courses" aria-label="换课程：第 1 课 · Part 1" data-ui-aria-label="换课程：第 1 课 · Part 1" aria-haspopup="dialog" aria-controls="course-directory" aria-expanded="false" hidden>
+        <span data-ui="第 1 课 · Part 1">第 1 课 · Part 1</span><span data-icon="chevron" aria-hidden="true"></span>
       </button>
-      <div id="class-controls" class="class-controls" role="group" aria-label="课堂设置">
-        <button type="button" class="icon-button" id="settings-trigger" data-action="settings" data-icon="settings" aria-label="设置" title="设置" aria-expanded="false" aria-controls="class-settings"></button>
+      <div id="class-controls" class="class-controls" role="group" aria-label="课堂设置" data-ui-aria-label="课堂设置">
+        <button type="button" class="icon-button" id="settings-trigger" data-action="settings" data-icon="settings" aria-label="设置" data-ui-aria-label="设置" title="设置" data-ui-title="设置" aria-expanded="false" aria-controls="class-settings"></button>
         <div id="class-settings" class="class-settings" hidden>
-          <span class="settings-label">学习模式</span>
-          <div class="mode-picker" role="group" aria-label="学习模式">
-            <span aria-current="true">跟 Nancy 学</span>
-            <a href="../index.html?from=nancy#study">自己学</a>
+          <span class="settings-label" data-ui="学习模式">学习模式</span>
+          <div class="mode-picker" role="group" aria-label="学习模式" data-ui-aria-label="学习模式">
+            <span aria-current="true" data-ui="跟 Nancy 学">跟 Nancy 学</span>
+            <a href="../index.html?from=nancy#study" data-ui="自己学">自己学</a>
           </div>
-          <div class="settings-playback" id="settings-playback" role="group" aria-label="课堂播放">
-            <button type="button" class="icon-button" id="replay" data-action="replay" data-icon="replay" aria-label="再听一遍" title="再听一遍"></button>
-            <button type="button" class="icon-button" id="slow" data-action="slow" data-icon="slow" aria-label="慢速" title="慢速" aria-pressed="false"></button>
+          <div class="settings-playback" id="settings-playback" role="group" aria-label="课堂播放" data-ui-aria-label="课堂播放">
+            <button type="button" class="icon-button" id="replay" data-action="replay" data-icon="replay" aria-label="再听一遍" data-ui-aria-label="再听一遍" title="再听一遍" data-ui-title="再听一遍"></button>
+            <button type="button" class="icon-button" id="slow" data-action="slow" data-icon="slow" aria-label="慢速" data-ui-aria-label="慢速" title="慢速" data-ui-title="慢速" aria-pressed="false"></button>
             <button type="button" class="icon-button" id="sound" data-action="mute"></button>
-            <button type="button" class="icon-button" id="captions-toggle" data-action="language" data-icon="languages" aria-label="字幕语言" title="字幕语言" aria-expanded="false" aria-controls="caption-settings"></button>
-            <div id="caption-settings" class="caption-settings" role="group" aria-label="字幕语言" hidden>
-              <span class="caption-settings-label">字幕语言</span>
-              <button type="button" data-action="bilingual">中文 + English</button>
-              <button type="button" data-action="chinese">仅中文</button>
+            <button type="button" class="icon-button" id="captions-toggle" data-action="language" data-icon="languages" aria-label="字幕语言" data-ui-aria-label="字幕语言" title="字幕语言" data-ui-title="字幕语言" aria-expanded="false" aria-controls="caption-settings"></button>
+            <div id="caption-settings" class="caption-settings" role="group" aria-label="字幕语言" data-ui-aria-label="字幕语言" hidden>
+              <span class="caption-settings-label" data-ui="字幕语言">字幕语言</span>
+              <button type="button" data-action="bilingual" data-ui="中文 + English">中文 + English</button>
+              <button type="button" data-action="chinese" data-ui="仅中文">仅中文</button>
             </div>
           </div>
         </div>
       </div>
-      <dialog id="course-directory" class="course-directory" aria-label="课程目录">
+      <dialog id="course-directory" class="course-directory" aria-label="课程目录" data-ui-aria-label="课程目录">
         <header class="course-directory-heading">
           <div>
             <h2>HSK 1</h2>
-            <p>5 课 · 每课 5 个 Part</p>
+            <p data-ui="5 课 · 每课 5 个 Part">5 课 · 每课 5 个 Part</p>
           </div>
-          <button class="icon-button" type="button" data-action="close-courses" data-icon="close" aria-label="关闭课程目录" autofocus></button>
+          <button class="icon-button" type="button" data-action="close-courses" data-icon="close" aria-label="关闭课程目录" data-ui-aria-label="关闭课程目录" autofocus></button>
         </header>
         <div class="course-lessons" id="course-lessons"></div>
       </dialog>
@@ -65,7 +73,7 @@
     <section class="lesson" aria-labelledby="lesson-heading">
       <div class="board-copy" id="board-copy"></div>
       <div id="stage" class="stage" data-speaking="false">
-        <div class="teacher" aria-label="Nancy 老师">
+        <div class="teacher" aria-label="Nancy 老师" data-ui-aria-label="Nancy 老师">
           <img class="teacher-idle" src="../assets/teacher-idle.png" alt="" width="786" height="1178">
           <img id="teacher-fallback" class="teacher-fallback" alt="" width="420" height="630" hidden>
           <video id="teacher-motion" src="../assets/teacher-talk.webm" poster="../assets/teacher-idle.png" muted playsinline webkit-playsinline loop preload="auto" aria-hidden="true"></video>
@@ -74,18 +82,18 @@
         <div class="student-desk" aria-hidden="true"></div>
         <div id="deep-board" hidden></div>
         <div class="stage-caption">
-          <p id="subtitle" aria-live="polite" aria-atomic="true"></p>
+          <p id="subtitle" lang="zh-CN" aria-live="polite" aria-atomic="true"></p>
           <p id="translation" lang="en" hidden></p>
         </div>
-        <div id="dialogue-player" class="dialogue-player" role="group" aria-label="课文对话播放器" hidden>
-          <button id="dialogue-toggle" class="dialogue-toggle" type="button" data-action="dialogue-toggle" aria-label="重听对话" title="重听对话" hidden>
+        <div id="dialogue-player" class="dialogue-player" role="group" aria-label="课文对话播放器" data-ui-aria-label="课文对话播放器" hidden>
+          <button id="dialogue-toggle" class="dialogue-toggle" type="button" data-action="dialogue-toggle" aria-label="重听对话" data-ui-aria-label="重听对话" title="重听对话" data-ui-title="重听对话" hidden>
             <svg class="lucide lucide-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.8a1 1 0 0 1 1.5-.9l13 7.2a1 1 0 0 1 0 1.8l-13 7.2a1 1 0 0 1-1.5-.9z"/></svg>
             <svg class="lucide lucide-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>
             <span class="dialogue-read" data-icon="mark" aria-hidden="true" hidden></span>
-            <span id="dialogue-action-label" aria-hidden="true">听对话</span>
+            <span id="dialogue-action-label" aria-hidden="true" data-ui="听对话">听对话</span>
           </button>
           <span id="dialogue-elapsed" aria-hidden="true">0:00</span>
-          <input id="dialogue-seek" type="range" min="0" max="0" step="0.05" value="0" aria-label="对话播放进度">
+          <input id="dialogue-seek" type="range" min="0" max="0" step="0.05" value="0" aria-label="对话播放进度" data-ui-aria-label="对话播放进度">
           <span id="dialogue-total" aria-hidden="true"></span>
         </div>
         <div class="desk-tray" id="desk-tray" data-motion="true" data-open="false" inert>
@@ -95,10 +103,10 @@
     </section>
     <dialog id="exit-dialog" class="exit-dialog">
       <form method="dialog">
-        <h2>先学到这里？</h2>
-        <p>下次回来，可以从这一小节继续。</p>
-        <button type="submit" class="primary" value="stay" autofocus>继续上课</button>
-        <button type="submit" class="secondary" id="leave-classroom" value="leave">返回选课</button>
+        <h2 data-ui="先学到这里？">先学到这里？</h2>
+        <p data-ui="下次回来，可以从这一小节继续。">下次回来，可以从这一小节继续。</p>
+        <button type="submit" class="primary" value="stay" autofocus data-ui="继续上课">继续上课</button>
+        <button type="submit" class="secondary" id="leave-classroom" value="leave" data-ui="返回选课">返回选课</button>
       </form>
     </dialog>
     <audio id="speech" preload="auto"></audio>

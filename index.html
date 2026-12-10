@@ -7,7 +7,9 @@
   <link rel="stylesheet" href="./entry.css">
   <script defer src="./icons.js"></script>
   <script defer src="./part1/content.js"></script>
+  <script defer src="./part1/locale.js"></script>
   <script defer src="./entry.js"></script>
+  <script defer src="./demo-tools.js"></script>
 </head>
 <body>
   <div class="preview-shell">
@@ -19,6 +21,7 @@
         <option value="id" lang="id">Bahasa Indonesia</option>
       </select>
       <button id="reset-progress" type="button">重置进度</button>
+      <button data-refresh-demo type="button" title="清除演示学习进度，从问卷第一题重新开始">刷新演示</button>
     </aside>
     <main class="phone" id="hsk"></main>
   </div>
