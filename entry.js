@@ -5,6 +5,8 @@
   const lesson = window.HskPartOne;
   const resumeKey = "hsk-learning-mode-v1";
   const fromNancy = new URLSearchParams(location.search).get("from") === "nancy";
+  const release = new URL(document.currentScript.src).searchParams.get("v");
+  const classroom = (query) => `./part1/index.html?${query}${location.protocol !== "file:" && release ? `&v=${encodeURIComponent(release)}` : ""}`;
   const tools = document.querySelector(".preview-tools");
   const languageSelect = document.querySelector("#preview-language");
   const resetButton = document.querySelector("#reset-progress");
@@ -137,7 +139,7 @@
     <span class="card-copy"><strong>${label}</strong>${desc ? `<small>${desc}</small>` : ""}</span>
     <span class="card-end" aria-hidden="true">${trailing}</span>`;
   function enterLearning(mode) {
-    if (mode === "teacher") location.href = "./part1/index.html?from=hsk&resume=1";
+    if (mode === "teacher") location.href = classroom("from=hsk&resume=1");
     else location.hash = "#study";
   }
   const question = (i) => {
@@ -212,8 +214,8 @@
       body = `<img class="cover" src="./part1/assets/dialogue.webp" alt="饭店对话场景"><div class="choices">${Object.entries(sections).map(([key, title]) =>
         link(`${title}${icon("chevron")}`, `#study/${key}`, "choice")).join("")}</div>`;
     }
-    const teacherLink = link(fromNancy ? "切回 Nancy 课堂" : "跟 Nancy 学", "./part1/index.html?from=study", "quiet");
-    return bar("HSK · 自学", section ? "#study" : fromNancy ? "./part1/index.html?from=study" : "#q/0") +
+    const teacherLink = link(fromNancy ? "切回 Nancy 课堂" : "跟 Nancy 学", classroom("from=study"), "quiet");
+    return bar("HSK · 自学", section ? "#study" : fromNancy ? classroom("from=study") : "#q/0") +
       `<section class="content" data-screen="study">${lead(section ? sections[section] : "Part 1 · 饭店对话")}${section ? tabs : ""}${body}${teacherLink}</section>`;
   }
   let selectedAudio;

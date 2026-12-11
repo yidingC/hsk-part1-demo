@@ -1,5 +1,9 @@
 (() => {
-  const entry = new URL("./index.html#q/0", document.currentScript.src).href;
+  const script = new URL(document.currentScript.src);
+  const entryURL = new URL("./index.html#q/0", script);
+  const release = script.searchParams.get("v");
+  if (entryURL.protocol !== "file:" && release) entryURL.searchParams.set("v", release);
+  const entry = entryURL.href;
   document.querySelector("[data-refresh-demo]")?.addEventListener("click", () => {
     try {
       localStorage.removeItem("hsk-learning-mode-v1");
