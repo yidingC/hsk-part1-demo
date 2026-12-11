@@ -13,7 +13,7 @@ fs.mkdirSync(output, { recursive: true });
 async function run() {
   const sandbox = { window: {} };
   runInNewContext(fs.readFileSync(path.join(__dirname, "content.js"), "utf8"), sandbox);
-  const { words, examples, lines, vocabularyExercises, reviewWords, grammarBoard, grammarExercises, dialogueDurations, extraQuestions, tracks, voice } = sandbox.window.HskPartOne;
+  const { words, examples, lines, vocabularyExercises, reviewWords, grammarBoard, grammarExercises, dialogueDurations, questions, extraQuestions, tracks, voice } = sandbox.window.HskPartOne;
   for (const [id, { durations }] of Object.entries(tracks)) {
     assert.equal(durations.length, voice[id].length);
     for (const [i, duration] of durations.entries()) {
@@ -165,6 +165,201 @@ async function run() {
     await demoPage.getByRole("button", { name: "继续上次" }).click();
     assert.equal(await demoPage.locator("#app").getAttribute("data-screen"), "word", "demo does not overwrite saved progress");
     await demoPage.close();
+
+    const topicsPage = await browser.newPage({ locale: "zh-CN", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+    try {
+      await topicsPage.addInitScript(() => {
+        localStorage.setItem("ai-chinese-hsk-part1-01", JSON.stringify({ version: 4, index: 1, muted: true }));
+      });
+      await topicsPage.goto(`${demoUrl}&from=hsk&resume=1`);
+      const button = (name) => topicsPage.getByRole("button", { name, exact: true });
+      const action = (name) => topicsPage.locator(`#desk-area [data-action="${name}"]`);
+      const section = (name) => topicsPage.locator(`#app[data-screen="${name}"]`).waitFor();
+      const topic = (n) => topicsPage.locator(`.topic-toggle[data-option="${n}"]`);
+      const boardTopics = () => topicsPage.locator(".overview-notes strong").allTextContents();
+      const savedProgress = () => topicsPage.evaluate(() => localStorage.getItem("ai-chinese-hsk-part1-01"));
+      const originalProgress = await savedProgress();
+      const skip = topicsPage.locator("#skip-line");
+      const skipVoice = async () => {
+        while (await skip.isEnabled()) await skip.click();
+      };
+      const choose = (n) => action("choose").filter({ visible: true }).nth(n).click();
+      const finishPreview = async () => {
+        await section("review-end");
+        await skipVoice();
+        await button("返回本节预览").click();
+        await section("door");
+        assert.equal(await savedProgress(), originalProgress);
+      };
+      await button("选择课程").click();
+      await button("Part 1 课文：在饭店").click();
+      const startBox = await action("start-selected").boundingBox();
+      const teacherBox = await topicsPage.locator(".teacher-idle").boundingBox();
+      const courseBox = await action("courses").boundingBox();
+      assert.ok(await action("resume").isVisible());
+      assert.ok(Math.abs(courseBox.x + courseBox.width / 2 - (startBox.x + startBox.width / 2)) < 1);
+      assert.equal(await topicsPage.getByRole("checkbox", { checked: true }).count(), 3);
+      assert.equal(await action("start-selected").textContent(), "开始上课");
+      assert.equal(await topic(2).evaluate((el) => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
+      await topic(1).tap();
+      assert.equal(await action("start-selected").textContent(), "开始上课");
+      await topic(3).tap();
+      assert.equal(await topic(2).getAttribute("aria-checked"), "true");
+      assert.equal(await action("resume").count(), 0, "a custom selection cannot resume the previous full lesson");
+      const picker = topicsPage.locator("#demo-location");
+      const skippedWord = picker.locator("option").filter({ hasText: /^生词 ·/ }).first();
+      const wordJump = await skippedWord.getAttribute("value");
+      const summaryJump = await picker.locator("option").filter({ hasText: /^下课总结$/ }).getAttribute("value");
+      assert.ok(await skippedWord.isDisabled());
+      await picker.evaluate((el, value) => {
+        el.value = value;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }, wordJump);
+      await section("door");
+      assert.equal(await picker.inputValue(), "door");
+      assert.equal(await action("start-selected").textContent(), "开始上课");
+      assert.deepEqual(await action("start-selected").boundingBox(), startBox);
+      assert.deepEqual(await topicsPage.locator(".teacher-idle").boundingBox(), teacherBox);
+      assert.ok(await skip.isDisabled(), "sampling topics never starts narration");
+      assert.equal(await savedProgress(), originalProgress);
+      await topicsPage.screenshot({ path: path.join(output, "390-grammar-selected.png"), scale: "css" });
+
+      await action("start-selected").click();
+      await section("overview");
+      assert.deepEqual(await boardTopics(), ["语法"]);
+      assert.match(await topicsPage.locator("#subtitle").textContent(), /是……的/);
+      await skipVoice();
+      await button("进入语法").click();
+      await section("grammar-intro");
+      assert.equal(await topicsPage.locator(".progress-label strong").textContent(), "Part 1 · 1/1");
+      assert.ok(await skippedWord.isDisabled());
+      await skipVoice();
+      for (const step of ["example", "example", "example", "explain"]) {
+        await action("next").click();
+        await section(step);
+        await skipVoice();
+      }
+      await action("next").click();
+      for (const step of grammarExercises) {
+        await section(step.type);
+        await skipVoice();
+        if (step.kind === "order") {
+          for (const n of step.order) await topicsPage.locator(`[data-action="add-tile"][data-option="${n}"]`).click();
+          await action("submit-tiles").click();
+        } else await choose(step.answer);
+        if (step === grammarExercises.at(-1)) assert.equal(await action("next").textContent(), "听老师总结");
+        await action("next").click();
+      }
+      await section("summary");
+      assert.deepEqual(await boardTopics(), ["语法"]);
+      assert.match(await topicsPage.locator("#subtitle").textContent(), /昨天来的/);
+      await skipVoice();
+      await section("review-grammar");
+      await skipVoice();
+      await button("懂了但不熟").click();
+      for (const step of grammarExercises.slice(0, 2)) {
+        await section("review-choice");
+        await choose(step.answer);
+        await action("next").click();
+      }
+      await finishPreview();
+      assert.equal(await topic(2).getAttribute("aria-checked"), "true");
+      assert.equal(await savedProgress(), originalProgress);
+
+      await picker.selectOption(summaryJump);
+      await section("summary");
+      assert.deepEqual(await boardTopics(), ["语法"], "demo jump keeps the selected topics");
+      await skipVoice();
+      await section("review-grammar");
+      await skipVoice();
+      await button("会用了").click();
+      await finishPreview();
+      assert.equal(await topicsPage.getByRole("checkbox", { checked: true }).count(), 1);
+      assert.equal(await topic(2).getAttribute("aria-checked"), "true");
+
+      await topic(2).press("Space");
+      assert.equal(await action("start-selected").textContent(), "开始上课");
+      assert.ok(await action("start-selected").isDisabled());
+      assert.deepEqual(await action("start-selected").boundingBox(), startBox);
+      await action("start-selected").evaluate((el) => el.click());
+      await section("door");
+      assert.equal(await topicsPage.getByRole("checkbox", { checked: true }).count(), 0);
+      assert.equal(await savedProgress(), originalProgress);
+      await topic(3).tap();
+      assert.ok(await action("start-selected").isEnabled());
+      await topic(1).tap();
+      assert.equal(await action("start-selected").textContent(), "开始上课");
+      await action("start-selected").click();
+      assert.deepEqual(await boardTopics(), ["生词", "课文"]);
+      await skipVoice();
+      await action("next").click();
+      for (const word of words) {
+        await section("word");
+        assert.equal(await topicsPage.locator("#lesson-heading").textContent(), word.zh);
+        await skipVoice();
+        await action("next").click();
+      }
+      for (const answer of [1, ...vocabularyExercises.map(({ answer }) => answer)]) {
+        await skipVoice();
+        await choose(answer);
+        await action("next").waitFor();
+        await skipVoice();
+        await action("next").click();
+      }
+      await section("listen");
+      assert.equal(await topicsPage.locator(".progress-label strong").textContent(), "Part 1 · 2/2");
+      await skipVoice();
+      await action("hear").click();
+      await button("收起").click();
+      await action("next").click();
+      for (const { answer } of [...questions, ...extraQuestions]) {
+        await section("question");
+        await skipVoice();
+        await choose(answer);
+        await action("next").waitFor();
+        await skipVoice();
+        await action("next").click();
+      }
+      for (const _ of lines) {
+        await section("line");
+        await skipVoice();
+        await action("next").click();
+      }
+      await section("summary");
+      assert.deepEqual(await boardTopics(), ["生词", "课文"]);
+      await skipVoice();
+      for (const { answer } of reviewWords) {
+        await section("review-word");
+        await skipVoice();
+        await choose(answer);
+        await action("review-next-word").waitFor();
+        await skipVoice();
+        await action("review-next-word").click();
+      }
+      await section("review-question");
+      await skipVoice();
+      await button("查看对话原文").click();
+      await button("返回题目").click();
+      await choose(questions[0].answer);
+      await action("next").waitFor();
+      await skipVoice();
+      await action("next").click();
+      await finishPreview();
+      assert.equal(await topicsPage.getByRole("checkbox", { checked: true }).count(), 2);
+      assert.equal(await topic(2).getAttribute("aria-checked"), "false");
+
+      await topic(2).tap();
+      assert.equal(await topicsPage.getByRole("checkbox", { checked: true }).count(), 3);
+      assert.ok(await action("resume").isVisible());
+      assert.ok(await skippedWord.isEnabled());
+      assert.equal(await action("start-selected").textContent(), "开始上课");
+      await action("start-selected").click();
+      assert.deepEqual(await boardTopics(), ["生词", "语法", "课文"]);
+      assert.match(await topicsPage.locator("#subtitle").textContent(), /分三步/);
+      assert.equal(await topicsPage.evaluate(() => JSON.parse(localStorage.getItem("ai-chinese-hsk-part1-01")).index), 0);
+    } finally {
+      await topicsPage.close();
+    }
 
     for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
       const page = await browser.newPage({ locale: "zh-CN", viewport, offline: true, reducedMotion: "reduce" });

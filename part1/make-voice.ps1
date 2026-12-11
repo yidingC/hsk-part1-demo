@@ -3,7 +3,7 @@ param([string]$Clip = '*')
 $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    $clips = node --input-type=module -e 'globalThis.window = {}; await import("./content.js"); console.log(JSON.stringify(window.HskPartOne.voice));' | ConvertFrom-Json -AsHashtable
+    $clips = node -e 'console.log(JSON.stringify(require("./content.js").voice));' | ConvertFrom-Json -AsHashtable
     if (!$clips) { throw 'No lesson audio script found.' }
     $folder = New-Item -Path (Join-Path $PSScriptRoot 'assets\voice') -ItemType Directory -Force
     $speaker = New-Object -ComObject SAPI.SpVoice

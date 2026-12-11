@@ -58,6 +58,9 @@
   let directoryOpener = null;
   let pendingCourse = null;
   let stagedCourse = null;
+  const allTopics = overview.map((_, i) => i + 1);
+  let stagedTopics = new Set(allTopics);
+  let focusTopics = null;
   let courseUnavailable = false;
   let directoryUnavailable = false;
   const lessons = [
@@ -80,6 +83,7 @@
     { type: "review-tip" },
     ...grammarExercises.slice(0, 2).map((step) => ({ ...step, type: "review-choice" })),
     { type: "review-end", voice: "review-end" },
+    { ...questions[0], type: "review-question", voice: "question-0", index: 0 },
   ];
   const reviewStart = lessons.findIndex((step) => step.type === "review-word");
   const reviewIndex = (type) => lessons.findIndex((step) => step.type === type);
@@ -133,7 +137,8 @@
     return { ...exercise, ...step, spacer };
   };
   const trackId = (step = current()) => step?.track || "dialogue";
-  const dialogueStep = (step) => ["listen", "question"].includes(step.type);
+  const dialogueQuestion = (step) => step.type === "question" || step.type === "review-question";
+  const dialogueStep = (step) => step.type === "listen" || dialogueQuestion(step);
   const readStep = () => screen === "lesson" && !!current().item?.feedback;
   const isExplain = (step = current()) => step.type === "explain" || step.type === "review-explain";
   const practiceBusy = () => practiceState === "waiting" || practiceState === "coaching";
@@ -160,6 +165,25 @@
     word: current().index === words.length - 1 ? "开始生词练习" : "下一个词",
     example: current().index === examples.length - 1 ? "看黑板" : "下一句",
   })[current().type] || "继续";
+  const topicStart = (part) => ["", "开始学生词", "进入语法", "进入课文"][part];
+  function nextLessonIndex() {
+    if (current().type === "review-question") return reviewIndex("review-end");
+    if (!focusTopics) return index + 1;
+    if (current().type === "review-choice") {
+      return lessons[index + 1]?.type === "review-choice" ? index + 1 : afterGrammarReview();
+    }
+    return lessons.findIndex((step, i) => i > index && (step.type === "summary" || focusTopics.includes(lessonPart(step))));
+  }
+  const afterGrammarReview = () => reviewIndex(focusTopics?.includes(3) ? "review-question" : "review-end");
+  const afterWordReview = () => !focusTopics || focusTopics.includes(2) ? reviewIndex("review-grammar") : afterGrammarReview();
+  function focusNextLabel(fallback) {
+    if (!focusTopics) return fallback;
+    const next = lessons[nextLessonIndex()];
+    if (!next) return fallback;
+    if (next.type === "summary") return "听老师总结";
+    const part = lessonPart(next);
+    return part !== lessonPart(current()) ? topicStart(part) : fallback;
+  }
 
   function save() {
     try { localStorage.setItem(storageKey, JSON.stringify({ version: 4, index: saved, review: savedReview, lastCompletion, ...settings })); } catch { /* Local progress is optional. */ }
@@ -181,7 +205,7 @@
   const timeLabel = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
   function updateDialoguePlayer() {
     const { total } = timelines[trackId()];
-    const question = current().type === "question";
+    const question = dialogueQuestion(current());
     const playing = !!play?.seek;
     dialoguePlayer.hidden = screen !== "lesson" || !dialogueStep(current()) ||
       deep.hasAttribute("data-transcript") || (question ? tray.inert : settings.muted || (tray.inert && !playing));
@@ -298,9 +322,9 @@
     }).catch(fallback);
     job.motionTimer = setTimeout(watchVideo, 1200);
   }
-  function speak(id, { onDone, onLine, teacher = true, subtitles = true, startAt = 0, endLine = Infinity } = {}) {
+  function speak(id, { onDone, onLine, teacher = true, subtitles = true, startAt = 0, endLine = Infinity, lineIndices } = {}) {
     stopVoice();
-    const lines = voice[id];
+    const lines = lineIndices ? lineIndices.map((i) => voice[id][i]) : voice[id];
     const job = { i: 0, timer: null, mute, skip: advanceLine };
     if (timelines[id]) {
       job.seek = seek;
@@ -357,7 +381,7 @@
         job.timer = setTimeout(advanceLine, settings.slow ? duration / 0.75 : duration);
         return;
       }
-      audio.src = `./assets/voice/${id}-${i}.wav`;
+      audio.src = `./assets/voice/${id}-${lineIndices?.[i] ?? i}.wav`;
       if (offset) audio.currentTime = offset;
       audio.playbackRate = settings.slow ? 0.75 : 1;
       audio.onended = () => {
@@ -440,15 +464,18 @@
         <p class="vocab-pinyin" lang="zh-Latn">${word.py}</p>${heading(word.zh, "vocab-word")}
       </div>${sample()}</div>${image ? picture(image, "vocab-picture", alt) : ""}`;
   }
-  function overviewBoard(preview = false) {
+  function overviewBoard(preview = false, recap = false) {
     const sampleNote = preview && isPreviewCourse(stagedCourse)
       ? `<p class="preview-sample-note">${ui("演示板书 · 来自 HSK 1")}</p>` : "";
-    return heading(preview ? "本节预览" : "今天学什么") + sampleNote +
-      `<ol class="overview-notes">${overview.map(([title, text, , textEn], i) =>
-      `<li${!preview && !overviewFromPreview && i > overviewLine ? " hidden" : ""}${!preview && i === overviewLine && play ? ' data-current="true"' : ""}>
-        <span class="overview-number" aria-hidden="true">0${i + 1}</span>
-        <div><strong>${ui(title)}</strong><p>${learnerText(text, textEn)}</p></div>
-      </li>`).join("")}</ol>`;
+    const topics = preview ? allTopics : focusTopics || allTopics;
+    return heading(preview ? "选择本次学习内容" : recap ? "下课总结" : "今天学什么") + sampleNote +
+      `<ol class="overview-notes"${preview ? ' aria-labelledby="lesson-heading"' : ""}>${topics.map((part, i) => {
+        const [title, text, , textEn] = overview[part - 1];
+        const copy = `<span><strong>${ui(title)}</strong><span class="overview-detail">${learnerText(text, textEn)}</span></span>`;
+        return preview ? `<li class="overview-choice"><button type="button" class="topic-toggle" data-action="toggle-topic" data-option="${part}" role="checkbox" aria-checked="${stagedTopics.has(part)}">
+          <span class="topic-check" aria-hidden="true">${icon("check")}</span>${copy}</button></li>` :
+          `<li${!recap && !overviewFromPreview && i > overviewLine ? " hidden" : ""}${!recap && i === overviewLine && play ? ' data-current="true"' : ""}><span class="overview-number" aria-hidden="true">0${part}</span>${copy}</li>`;
+      }).join("")}</ol>`;
   }
   function practiceReport(item, point, isWord = false) {
     const body = point.accurate
@@ -457,7 +484,7 @@
     return `<section class="practice-report"${point.accurate ? " data-accurate" : ""} aria-labelledby="practice-heading">
       <div class="report-head"><div><p>${ui("演示反馈")}</p><h2 id="practice-heading" tabindex="-1">${ui(point.accurate ? "读音准确" : "Nancy 的发音提示")}</h2></div>${sample()}</div>
       ${body}
-      <div class="report-actions">${pair(btn("record", "再读一次", "secondary", "replay"), btn("next", "继续", "primary", "arrow"))}</div>
+      <div class="report-actions">${pair(btn("record", "再读一次", "secondary", "replay"), btn("next", focusNextLabel("继续"), "primary", "arrow"))}</div>
     </section>`;
   }
   function correctionDetails(item, point, compact = false) {
@@ -490,7 +517,7 @@
       </div>`;
   }
   const grammarCorrect = (step) => step.kind === "order" ? selection === true : selection === step.answer;
-  const sideExercise = (step) => ["grammar-choice", "grammar-judge", "question", "review-choice"].includes(step.type);
+  const sideExercise = (step) => dialogueQuestion(step) || ["grammar-choice", "grammar-judge", "review-choice"].includes(step.type);
   function orderAnalysis(step, correct) {
     const sentence = step.order.map((i) => step.tiles[i]).join("");
     return `<section class="order-analysis" aria-labelledby="order-analysis-heading">
@@ -499,7 +526,7 @@
         <span class="order-analysis-result"${correct ? " data-correct" : ""}>${correct ? icon("check") : ""}${ui(correct ? "拼对了" : "顺序再调整一下")}</span>
       </div>
       <p class="order-analysis-sentence"><span>${ui("正确语序")}</span><strong>${sentence}</strong></p>
-      ${btn(correct ? "next" : "grammar-retry", correct ? (step.number === grammarExercises.length ? "进入课文" : "下一题") : "再试一次",
+      ${btn(correct ? "next" : "grammar-retry", correct ? focusNextLabel(step.number === grammarExercises.length ? "进入课文" : "下一题") : "再试一次",
         "primary", correct ? "arrow" : "replay")}
     </section>`;
   }
@@ -509,7 +536,7 @@
       if (step.kind === "order") return orderAnalysis(step, correct);
       const label = correct ? (step.kind === "judge" ? "判断正确" : "答对了") : "再想一想";
       const next = step.type === "review-choice" ? (step.number === 2 ? "继续" : "下一题")
-        : step.number === grammarExercises.length ? "进入课文" : "下一题";
+        : focusNextLabel(step.number === grammarExercises.length ? "进入课文" : "下一题");
       const answer = correct ? (step.kind === "choice" ? step.options[step.answer] : step.corrected) : "";
       return `<p class="desk-note grammar-note" role="status"><strong>${ui(label)}</strong>${answer ? `<span>${answer}</span>` : ""}</p>` +
         btn(correct ? "next" : "grammar-retry", correct ? next : "再试一次",
@@ -535,8 +562,9 @@
   }
   function progress() {
     const part = lessonPart(current());
-    get("progress").innerHTML = screen === "lesson" ? `<div class="progress-label"><span>${ui(partTitles[part])}</span><strong>Part 1${part > 0 && part < 4 ? ` · ${part}/3` : ""}</strong></div>
-      <div class="progress-track" aria-hidden="true">${[1, 2, 3].map((n) => `<span class="${n < part ? "filled" : n === part ? "active" : ""}"></span>`).join("")}</div>` : "";
+    const topics = focusTopics || allTopics;
+    get("progress").innerHTML = screen === "lesson" ? `<div class="progress-label"><span>${ui(partTitles[part])}</span><strong>Part 1${topics.includes(part) ? ` · ${topics.indexOf(part) + 1}/${topics.length}` : ""}</strong></div>
+      <div class="progress-track" aria-hidden="true" style="grid-template-columns: repeat(${topics.length}, minmax(0, 1fr))">${topics.map((n) => `<span class="${n < part ? "filled" : n === part ? "active" : ""}"></span>`).join("")}</div>` : "";
   }
   function setupDemoLocations() {
     const labels = {
@@ -551,6 +579,7 @@
       "review-word": () => `${ui("复盘")} · ${ui("选词义")}`, "review-grammar": () => `${ui("复盘")} · ${ui("语法自评")}`,
       "review-explain": () => `${ui("复盘")} · ${ui("回看语法")}`, "review-tip": () => `${ui("复盘")} · ${ui("练习过渡")}`,
       "review-choice": (step) => `${ui("复盘")} · ${ui("巩固题")} ${step.number}/2`, "review-end": () => `${ui("复盘")} · ${ui("收尾")}`,
+      "review-question": () => `${ui("复盘")} · ${ui("课文理解")}`,
     };
     const entry = document.createElement("optgroup");
     entry.label = ui("入场");
@@ -563,7 +592,29 @@
     demoLocation.replaceChildren(entry, ...groups, done);
   }
   function syncDemoLocation() {
+    const topics = demoTopicScope();
+    for (const group of demoLocation.querySelectorAll("optgroup")) {
+      for (const option of group.children) {
+        const step = lessons[option.value];
+        if (step) option.hidden = option.disabled = !allowsTopicStep(step, topics);
+      }
+      group.hidden = Array.from(group.children).every((option) => option.hidden);
+    }
     demoLocation.value = screen === "lesson" ? String(index) : screen;
+  }
+  function demoTopicScope() {
+    if (focusTopics) return focusTopics;
+    return screen === "door" && isSampleCourse(stagedCourse) && stagedTopics.size < allTopics.length
+      ? allTopics.filter((part) => stagedTopics.has(part)) : null;
+  }
+  function allowsTopicStep(step, topics) {
+    if (step.type === "review-question") return !!topics?.includes(3);
+    if (topics && step.type.startsWith("review-")) {
+      if (step.type === "review-end") return topics.length > 0;
+      return topics.includes(step.type === "review-word" ? 1 : 2);
+    }
+    return !topics || (topics.length > 0 &&
+      (step.type === "overview" || step.type === "summary" || topics.includes(lessonPart(step))));
   }
   function renderBoard() {
     const board = get("board-copy");
@@ -615,10 +666,11 @@
       case "listen": board.innerHTML = heading("在饭店") +
         btn("reader-open", "课文原文", "reader-entry", "mark", 'id="reader-entry" aria-expanded="false" aria-controls="deep-board"') +
         picture("dialogue", "question-pic"); break;
+      case "review-question":
       case "question": board.innerHTML = (step.track ? `<p class="eyebrow">${ui("听课文，做选择")}</p>` : "") + heading(step.zh) +
         (step.image ? picture(step.image, "listening-picture") : ""); break;
       case "line": board.innerHTML = readBoard(step.item, "line", `${step.who} · ${step.index + 1} / ${dialogue.length}`); break;
-      case "summary": board.innerHTML = revealed ? readBoard(takeaway, "example") : quietHeading("下课总结"); break;
+      case "summary": board.innerHTML = focusTopics ? overviewBoard(false, true) : revealed ? readBoard(takeaway, "example") : quietHeading("下课总结"); break;
       case "review-grammar": {
         const { image, gloss, ...example } = examples[0];
         board.innerHTML = readBoard(example, "example", "你会用「是……的」了吗？");
@@ -644,14 +696,12 @@
       const hasProgress = resumeOnEntry && saved !== null;
       if (stagedCourse) {
         const playable = isSampleCourse(stagedCourse);
-        const preview = isPreviewCourse(stagedCourse);
-        const label = playable && saved !== null ? "继续上次" : playable || preview ? "开始上课" : "暂未开放";
         desk.innerHTML = `<p id="staged-course-notice" class="staged-course-notice" role="status">${courseUnavailable ? ui("暂未开放") : ""}</p>` +
-          btn("start-selected", label, "primary", "arrow", playable || preview ? "" : "disabled") +
-          btn("courses", "选择课程", "course-link");
+          btn("start-selected", hasTopicPreview(stagedCourse) ? "开始上课" : "暂未开放", "primary", "arrow", canStartStagedCourse() ? "" : "disabled") +
+          `<div class="staged-links">${btn("courses", "选择课程", "course-link")}${playable && saved !== null && stagedTopics.size === allTopics.length ? btn("resume", "继续上次", "course-link") : ""}</div>`;
       } else desk.innerHTML = btn(hasProgress ? "resume" : integratedEntry ? "courses" : "welcome",
         hasProgress ? "继续上次" : integratedEntry ? "选择课程" : "进入教室", "primary", "arrow") +
-        (hasProgress ? btn("courses", "选择课程", "course-link") : "");
+        `<div class="staged-links">${hasProgress ? btn("courses", "选择课程", "course-link") : ""}</div>`;
     }
     else if (screen === "done") desk.innerHTML = btn("start", "再学一遍", "primary", "replay");
     else if (screen === "welcome") desk.innerHTML = btn("levels", "选择级别", "primary", "arrow");
@@ -668,7 +718,7 @@
     } else if (readStep()) {
       if (practiceState === "report") desk.innerHTML = practiceReport(step.item, practicePoint, step.type === "word");
       else if (practiceBusy()) desk.innerHTML = "";
-      else desk.innerHTML = pair(btn("record", `${mic}<span>${ui("跟读（演示）")}</span>`, "secondary"), btn("next", nextText(), "primary", "arrow"));
+      else desk.innerHTML = pair(btn("record", `${mic}<span>${ui("跟读（演示）")}</span>`, "secondary"), btn("next", focusNextLabel(nextText()), "primary", "arrow"));
     } else if (step.kind) {
       desk.innerHTML = grammarDesk(step);
     } else if (step.type === "review-grammar") {
@@ -699,10 +749,10 @@
         ? (correct || step.spacer ? `${ui(correct ? "答对了。" : "正确词义：")}${step.word.zh} · <strong lang="${locale.translationLanguage}">${meaning(step.options[step.answer])}</strong>`
           : reviewWord ? learnerText(...voice[`review-word-retry-${step.word.id}`][0]) : ui("再想一想，也可以听一遍这个词。"))
         : step.track ? learnerText(...(correct ? step.tip : step.hint))
-          : (correct ? ui("对，{answer}。", { answer: step.options[selection] }) : ui(step.type === "question" ? "留意是谁坐出租车、谁和朋友一起开车。" : "看看车顶的灯，再想一想。"));
+          : (correct ? ui("对，{answer}。", { answer: step.options[selection] }) : ui(dialogueQuestion(step) ? "留意是谁坐出租车、谁和朋友一起开车。" : "看看车顶的灯，再想一想。"));
       desk.innerHTML = `<p class="desk-note" role="status">${feedback}</p>` +
         (reviewWord ? btn("review-next-word", "继续", "primary", "arrow") :
-          btn(correct ? "next" : "retry", correct ? nextText() : "再选一次", "primary", correct ? "arrow" : "replay"));
+          btn(correct ? "next" : "retry", correct ? focusNextLabel(nextText()) : "再选一次", "primary", correct ? "arrow" : "replay"));
     } else if (step.type === "listen") {
       desk.innerHTML = heardText
         ? pair(btn("hear", "再听对话", "secondary", "replay"), btn("next", "开始答题", "primary", "arrow"))
@@ -710,8 +760,8 @@
     } else if (step.type === "summary") {
       desk.innerHTML = "";
     } else if (step.type === "review-end") {
-      desk.innerHTML = btn("finish", "完成本节", "primary", "check");
-    } else desk.innerHTML = btn("next", nextText(), "primary", "arrow");
+      desk.innerHTML = btn("finish", focusTopics ? "返回本节预览" : "完成本节", "primary", "check");
+    } else desk.innerHTML = btn("next", focusNextLabel(nextText()), "primary", "arrow");
     updateAudioButtons();
     applyLanguage();
   }
@@ -760,6 +810,8 @@
     course.lesson === target.lesson && course.part === target.part;
   const isSampleCourse = (course) => matchesCourse(course, sampleCourse);
   const isPreviewCourse = (course) => matchesCourse(course, previewCourse);
+  const hasTopicPreview = (course) => isSampleCourse(course) || isPreviewCourse(course);
+  const canStartStagedCourse = () => hasTopicPreview(stagedCourse) && stagedTopics.size > 0;
   function renderCoursePath() {
     const course = (screen === "door" && stagedCourse) || (hasCurrentCourse() && sampleCourse);
     const path = course ? coursePath(course) : ui("课程目录");
@@ -866,7 +918,7 @@
   function render(focus = false) {
     const step = current();
     app.dataset.screen = screen === "lesson" ? step.type : screen;
-    const sideboard = sideExercise(step) || step.item?.image || ["overview", "word", "meaning", "vocab-choice", "review-word", "listen"].includes(step.type);
+    const sideboard = sideExercise(step) || step.item?.image || (focusTopics && step.type === "summary") || ["overview", "word", "meaning", "vocab-choice", "review-word", "listen"].includes(step.type);
     const preview = screen === "door" && !!stagedCourse;
     app.toggleAttribute("data-course-preview", preview);
     app.toggleAttribute("data-sideboard", preview || (screen === "lesson" && !!sideboard));
@@ -894,7 +946,8 @@
   function narrate() {
     if (["door", "done", "levels"].includes(screen)) return;
     const step = current();
-    const id = screen === "welcome" ? "welcome" : step.voice;
+    const focusedNarration = screen === "lesson" && focusTopics && ["overview", "summary"].includes(step.type);
+    const id = screen === "welcome" ? "welcome" : focusedNarration ? `focus-${step.type}` : step.voice;
     if (!id) return unlock();
     setTray(false);
     if (screen === "lesson" && step.type === "overview") overviewLine = -1;
@@ -905,6 +958,7 @@
       syncGrammarLecture();
     }
     speak(id, {
+      lineIndices: focusedNarration ? focusTopics.map((part) => part - 1) : undefined,
       onLine(i) {
         if (screen !== "lesson") return;
         if (step.type === "overview") {
@@ -915,7 +969,7 @@
           explainLine = i;
           syncGrammarLecture(true);
         }
-        if (step.type === "summary" && i === 1 && !revealed) {
+        if (!focusTopics && step.type === "summary" && i === 1 && !revealed) {
           revealed = true;
           renderBoard();
         }
@@ -923,7 +977,7 @@
       onDone() {
         if (screen === "lesson" && step.type === "summary") {
           review = freshReview();
-          return openStep(reviewStart);
+          return openStep(!focusTopics || focusTopics.includes(1) ? reviewStart : afterWordReview());
         }
         if (screen === "lesson" && step.type === "overview") renderBoard();
         if (screen === "lesson" && isExplain(step)) {
@@ -985,9 +1039,10 @@
     courseUnavailable = false;
     screen = "lesson";
     index = i;
-    if (!demoMode) {
+    if (!demoMode && !focusTopics) {
       saved = i;
       savedReview = i >= reviewStart ? structuredClone(review) : null;
+      save();
     }
     selection = null;
     reviewHelp = false;
@@ -1002,8 +1057,17 @@
     overviewLine = -1;
     setTray(false, false);
     render(focus);
-    save();
     narrate();
+  }
+  function returnToTopicPreview() {
+    stopVoice();
+    clearPractice();
+    focusTopics = null;
+    stagedCourse = sampleCourse;
+    screen = "door";
+    caption(null);
+    render(true);
+    setTray(true, false);
   }
   function nextReviewWord() {
     const step = current();
@@ -1017,7 +1081,7 @@
         if (!review.missed.includes(id)) review.missed.push(id);
       }
     }
-    openStep(review.queue.length ? reviewStart : reviewIndex("review-grammar"));
+    openStep(review.queue.length ? reviewStart : afterWordReview());
   }
   function dialogueText() {
     app.removeAttribute("data-sideboard");
@@ -1170,7 +1234,7 @@
     }
     const id = step.type === "review-word" && !correct && !step.spacer ? `review-word-retry-${step.word.id}`
       : step.correctVoice ? (correct ? step.correctVoice : step.retryVoice)
-      : step.type === "question" ? (correct ? `text-ok-${step.index}` : "text-retry") : `meaning-${correct ? "ok" : "retry"}`;
+      : dialogueQuestion(step) ? (correct ? `text-ok-${step.index}` : "text-retry") : `meaning-${correct ? "ok" : "retry"}`;
     speak(id, { onDone: unlock });
   }
   async function submitAnswer(value) {
@@ -1243,14 +1307,21 @@
     if (moving) return syncDemoLocation();
     const target = demoLocation.value;
     const targetIndex = Number(target);
+    const step = target && lessons[targetIndex];
+    const topics = demoTopicScope();
+    if (step && !allowsTopicStep(step, topics)) return syncDemoLocation();
+    if (!step && !["door", "welcome", "levels"].includes(target)) return syncDemoLocation();
     closeSettings();
     closeDirectory({ focus: false, restart: false });
-    if (target && lessons[targetIndex]) {
+    if (step) {
       demoMode = true;
+      focusTopics = topics;
       review = freshReview();
       return openStep(targetIndex, false);
     }
-    if (!["door", "welcome", "levels"].includes(target)) return syncDemoLocation();
+    if (target === "door" && focusTopics) return returnToTopicPreview();
+    focusTopics = null;
+    stagedTopics = new Set(allTopics);
     stopVoice();
     reader = null;
     clearPractice();
@@ -1281,7 +1352,7 @@
     dialoguePreview = null;
     if (dialoguePlayer.hidden || dialogueSeek.hidden) return;
     if (play?.seek) play.seek(at);
-    else if (current().type === "question") hearInQuestion(at);
+    else if (dialogueQuestion(current())) hearInQuestion(at);
     else hear(at);
   });
   dialogueSeek.addEventListener("pointercancel", () => {
@@ -1329,19 +1400,29 @@
       pendingCourse = { level: directoryLevel, lesson: Number(button.dataset.lesson), part: Number(option) };
       directoryUnavailable = false;
       if (screen === "door") {
+        if (!matchesCourse(stagedCourse, pendingCourse)) stagedTopics = new Set(allTopics);
         stagedCourse = pendingCourse;
         courseUnavailable = false;
         closeDirectory({ focus: false });
         render(true);
       } else updateCourseSelection();
-    } else if (action === "start-selected" && screen === "door" && stagedCourse) {
+    } else if (action === "toggle-topic" && screen === "door" && stagedCourse) {
+      const part = Number(option);
+      if (!allTopics.includes(part)) return;
+      if (stagedTopics.has(part)) stagedTopics.delete(part);
+      else stagedTopics.add(part);
+      button.setAttribute("aria-checked", String(stagedTopics.has(part)));
+      renderDesk();
+      syncDemoLocation();
+    } else if (action === "start-selected" && screen === "door" && canStartStagedCourse()) {
       if (isPreviewCourse(stagedCourse)) {
         courseUnavailable = true;
         get("staged-course-notice").textContent = ui("暂未开放");
       } else if (isSampleCourse(stagedCourse)) {
         demoMode = false;
-        review = savedReview ? structuredClone(savedReview) : freshReview();
-        openStep(saved ?? 0);
+        focusTopics = stagedTopics.size < allTopics.length ? allTopics.filter((part) => stagedTopics.has(part)) : null;
+        review = freshReview();
+        openStep(0);
       }
     } else if (action === "confirm-course" && directory.open) {
       if (isPreviewCourse(pendingCourse)) {
@@ -1371,10 +1452,11 @@
       setTray(true);
     } else if (action === "start" || action === "resume") {
       demoMode = false;
+      focusTopics = null;
       review = action === "resume" && savedReview ? structuredClone(savedReview) : freshReview();
       openStep(action === "resume" ? saved : 0);
     }
-    else if (action === "next") openStep(index + 1);
+    else if (action === "next") openStep(nextLessonIndex());
     else if (action === "review-next-word" && selection !== null) nextReviewWord();
     else if (action === "review-rate") {
       if (option === "0") {
@@ -1382,12 +1464,12 @@
         renderDesk();
         desk.querySelector('[data-action="review-watch"]').focus();
       } else if (option === "1") openStep(reviewIndex("review-choice"));
-      else openStep(reviewIndex("review-end"));
+      else openStep(afterGrammarReview());
     } else if (action === "review-watch") openStep(reviewIndex("review-explain"));
     else if (action === "review-return") openStep(reviewIndex("review-grammar"));
     else if (action === "review-defer") {
       review.needsGrammar = true;
-      openStep(reviewIndex("review-end"));
+      openStep(afterGrammarReview());
     }
     else if (action === "next-question") {
       returnQuestion = false;
@@ -1407,7 +1489,7 @@
       (app.querySelector('[data-action="remove-tile"], [data-action="choose"]') || get("lesson-heading"))?.focus({ preventScroll: true });
     }
     else if (action === "retry") {
-      if (current().type === "question") {
+      if (dialogueQuestion(current())) {
         selection = null;
         renderDesk();
         desk.querySelector('[data-action="choose"]')?.focus({ preventScroll: true });
@@ -1481,9 +1563,13 @@
         unlock();
       }
       dialog.returnValue = "";
+      const exitNote = dialog.querySelector("p");
+      exitNote.dataset.ui = focusTopics ? "退出后将返回本节预览。" : "下次回来，可以从这一小节继续。";
+      exitNote.textContent = ui(exitNote.dataset.ui);
       dialog.showModal();
       positionExitDialog();
     } else if (action === "finish") {
+      if (focusTopics) return returnToTopicPreview();
       stopVoice();
       clearPractice();
       if (!demoMode) {
@@ -1515,6 +1601,7 @@
       if (screen === "lesson" && (["overview", "summary"].includes(current().type) || isExplain()) && tray.inert) narrate();
       return;
     }
+    if (focusTopics) return returnToTopicPreview();
     screen = fromHsk || fromStudy ? "door" : "levels";
     caption(null);
     render(true);

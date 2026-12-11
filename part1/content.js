@@ -98,6 +98,14 @@
       "最后听一段饭店里的对话，听听他们是怎么来的。", "Finally, listen to a conversation at a restaurant and find out how they got there."],
   ];
   clip("overview", ...overview.map((entry) => entry.slice(4)));
+  clip("focus-overview",
+    ["我们来学几个生词：认识、大学、饭店。", "Let’s learn a few words: meet, university and restaurant."],
+    ["我们用「是……的」来说一件事的时间和方式。", "Let’s use shì…de to say when and how something happened."],
+    ["我们来听一段饭店里的对话，听听他们是怎么来的。", "Let’s listen to a restaurant conversation and find out how they got there."]);
+  clip("focus-summary",
+    ["我们练了「认识」「大学」「饭店」这些词。", "We practiced words like meet, university and restaurant."],
+    ["我们练了用「是……的」说时间和方式，比如「我是昨天来的」。", "We practiced shì…de for when and how, as in ‘I came yesterday.’"],
+    ["在饭店的对话里，王一雪说他们是坐出租车来的。", "In the restaurant dialogue, Wang Yixue said they came by taxi."]);
   clip("meaning", ["看这张图。哪一个词是图里的车？", "Look at the picture. Which word names the vehicle?"]);
   clip("meaning-ok", ["对，这是出租车。", "Right, it’s a taxi."]);
   clip("meaning-retry", ["再看一眼车顶的灯。想想刚才哪个词说的是打车。", "Look at the roof sign. Which word means taxi?"]);

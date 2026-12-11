@@ -208,9 +208,10 @@ async function run() {
     const centeredTeacher = await fresh.locator(".teacher-idle").boundingBox();
     await fresh.screenshot({ path: path.join(out, "390-nancy-first.png") });
     const chooseCourse = fresh.getByRole("button", { name: "选择课程", exact: true });
+    const chooseBox = await chooseCourse.boundingBox();
     const assertSilentPreview = async () => {
       assert.equal(await fresh.locator("#app").getAttribute("data-screen"), "door");
-      assert.equal(await fresh.locator("#lesson-heading").textContent(), "本节预览");
+      assert.equal(await fresh.locator("#lesson-heading").textContent(), "选择本次学习内容");
       assert.equal(await fresh.locator(".overview-notes li:visible").count(), 3);
       assert.ok(await fresh.locator("#speech").evaluate((audio) => audio.paused && !audio.getAttribute("src")));
       assert.ok(await fresh.locator("#skip-line").isDisabled());
@@ -243,6 +244,7 @@ async function run() {
     assert.ok(await startClass.isEnabled());
     await fresh.screenshot({ path: path.join(out, "390-nancy-hsk2-preview.png") });
     const startBox = await startClass.boundingBox();
+    assert.deepEqual(startBox, chooseBox, "the welcome and HSK 2 preview share the primary button position");
     await startClass.click();
     assert.equal(await fresh.locator("#staged-course-notice").textContent(), "暂未开放");
     await assertSilentPreview();
@@ -263,6 +265,7 @@ async function run() {
     assert.equal(await fresh.locator("#course-path").textContent(), "HSK 1 · 第 1 课 · Part 1");
     assert.equal(await fresh.locator("#staged-course-notice").textContent(), "");
     assert.equal(await fresh.locator(".preview-sample-note").count(), 0);
+    assert.deepEqual(await startClass.boundingBox(), chooseBox, "the HSK 1 preview keeps the same primary button position");
     const previewTeacher = await fresh.locator(".teacher-idle").boundingBox();
     assert.ok(previewTeacher.x > centeredTeacher.x + 60);
     for (const key of ["y", "width", "height"]) assert.ok(Math.abs(previewTeacher[key] - centeredTeacher[key]) < 1);
@@ -279,7 +282,10 @@ async function run() {
     await fresh.getByRole("button", { name: "返回 Nancy 首页", exact: true }).click();
     await fresh.locator('#app[data-screen="door"]').waitFor();
     await fresh.reload();
-    await fresh.getByRole("button", { name: "继续上次", exact: true }).click();
+    const resumeClass = fresh.getByRole("button", { name: "继续上次", exact: true });
+    await resumeClass.waitFor();
+    assert.deepEqual(await resumeClass.boundingBox(), chooseBox, "the returning learner has the same primary button position");
+    await resumeClass.click();
     await fresh.locator('#app[data-screen="overview"]').waitFor();
     await fresh.goto(`${url}#continue`);
     await fresh.waitForURL(/\/part1\/index\.html\?from=hsk&resume=1$/);
